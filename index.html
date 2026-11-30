@@ -4,6 +4,28 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#02030a">
+<script>
+/* BATAS PERANGKAT: 'hp' = HP/smartphone ditolak (laptop, PC, Mac, iPad & tablet boleh). Ganti jadi 'semua' untuk mengizinkan semua perangkat. */
+window.BATAS_PERANGKAT='hp';/*BATAS*/
+(function(){
+ if(window.BATAS_PERANGKAT!=='hp')return;
+ var ua=navigator.userAgent||'',mt=navigator.maxTouchPoints||0,blok=false;
+ if(/iPhone|iPod|Windows Phone|IEMobile|BlackBerry|Opera Mini|webOS/i.test(ua))blok=true;                          // iPhone & HP lain
+ else if(/Android/i.test(ua)&&/Mobile/i.test(ua))blok=true;                                                        // HP Android (tablet Android tidak memakai kata "Mobile")
+ else if(mt>0&&Math.min(screen.width||9999,screen.height||9999)<600)blok=true;                                    // HP yang menyamar "situs desktop"
+ if(!blok)return;
+ window.PERANGKAT_DITOLAK=true;
+ try{document.title='Suanggi Geotag';}catch(e){}
+ var h='<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#02030a"><title>Suanggi Geotag</title></head>'+
+  '<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#02030a;color:#e5e9f0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;padding:24px;box-sizing:border-box">'+
+  '<main role="alert" style="max-width:380px;text-align:center;background:#0e1626;border:1px solid #2a3850;border-radius:16px;padding:28px 22px;box-shadow:0 10px 40px rgba(0,0,0,.6)">'+
+  '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#2dd4bf" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>'+
+  '<h1 style="font-size:1.2rem;margin:12px 0 8px">Aplikasi ini tidak bisa dibuka lewat HP</h1>'+
+  '<p style="margin:0;color:#a3afc2;font-size:.9rem;line-height:1.55">Silakan buka alamat ini dari laptop, PC, Mac, atau tablet/iPad Anda.</p></main></body>';
+ document.documentElement.innerHTML=h;
+ try{window.stop();}catch(e){}
+})();
+</script>
 <title>Suanggi Geotag</title>
 <!-- Library membaca EXIF -->
 <script src="https://cdn.jsdelivr.net/npm/exif-js"></script>

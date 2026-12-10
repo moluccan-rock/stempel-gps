@@ -337,6 +337,18 @@ window.BATAS_PERANGKAT='hp';/*BATAS*/
  @keyframes okPop{0%{transform:scale(.6)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
  @keyframes burst{0%{opacity:.9;transform:scale(.9)}100%{opacity:0;transform:scale(2.1)}}
  @keyframes keluar{to{opacity:0;transform:scale(.95) translateY(-8px)}}
+ #pinLock .pbox.siap .ob{animation:none} #pinLock .pbox.siap .ob.pop{animation:pop .22s ease}
+ @keyframes hijau{0%{transform:scale(1);background:rgba(74,222,128,.05)}45%{transform:scale(1.22) translateY(-5px);background:rgba(74,222,128,.55);box-shadow:0 0 26px rgba(74,222,128,.9)}100%{transform:scale(1);background:rgba(74,222,128,.18)}}
+ @keyframes merah{0%,100%{background:rgba(248,113,113,.05)}40%{background:rgba(248,113,113,.5);box-shadow:0 0 24px rgba(248,113,113,.9)}}
+ @keyframes cahaya{0%{opacity:0;transform:scale(.4)}40%{opacity:.8}100%{opacity:0;transform:scale(1.8)}}
+ #pinLock .pbox.ok .ob{animation:hijau .55s ease both;border-color:#4ade80;color:#eafff1}
+ #pinLock .pbox.ok .ob:nth-child(2){animation-delay:.07s} #pinLock .pbox.ok .ob:nth-child(3){animation-delay:.14s} #pinLock .pbox.ok .ob:nth-child(4){animation-delay:.21s} #pinLock .pbox.ok .ob:nth-child(5){animation-delay:.28s} #pinLock .pbox.ok .ob:nth-child(6){animation-delay:.35s}
+ #pinLock .pbox.ok::selection{background:none}
+ #pinLock .pbox.ok .pc1,#pinLock .pbox.ok .pc2{background:#4ade80}
+ #pinLock .pbox.ok .picon::after{content:"";position:absolute;inset:-30px;border-radius:50%;background:radial-gradient(circle,rgba(74,222,128,.6),transparent 65%);animation:cahaya 1s ease-out both;pointer-events:none}
+ #pinLock .pbox.salah .ob{animation:merah .6s ease both;border-color:#f87171}
+ #pinLock .pbox.salah .pc1,#pinLock .pbox.salah .pc2{background:#f87171}
+ #pinLock .pbox.salah .picon{color:#f87171;border-color:rgba(248,113,113,.55)}
  #temaBox label{color:#e5e9f0;margin:0}
  #temaBox .topt span{color:#e5e9f0}
 </style>
@@ -2580,14 +2592,7 @@ async function verifSg(str){                    // periksa tanda tangan RSA tanp
     return await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,dariB64u(p[2]),new TextEncoder().encode(ver+'.'+p[1]));
   }catch(e){return false;}
 }
-function masukGoogle(){                         // pindah halaman penuh ke Apps Script (tak bisa diblokir seperti fetch)
-  const pin=($('pIn')&&$('pIn').value)||pinTerakhir||'';
-  const er=$('pErr'); if(!/^\d{4,8}$/.test(pin)){er.textContent='Isi PIN dulu (4–8 angka), lalu ketuk lagi.';return;}
-  const f=document.createElement('form'); f.method='POST'; f.action=API(); f.style.display='none';
-  const set=(n,v)=>{const i=document.createElement('input');i.type='hidden';i.name=n;i.value=v;f.appendChild(i);};
-  set('a','masuk'); set('pin',pin); set('cid',cid()); set('balik',location.href.split('#')[0]);
-  document.body.appendChild(f); f.submit();
-}
+function masukGoogle(){ /* dinonaktifkan: PIN selalu diperiksa di halaman ini, tanpa pindah ke halaman Google */ }
 async function bacaHash(){                      // hasil kembali dari halaman Google
   const h=location.hash||''; let ok=false;
   if(/^#sg=/.test(h)){ ok=await verifSg(h.slice(4)); if(!ok) pesanHash='Tanda masuk tidak valid atau sudah kedaluwarsa. Masukkan PIN lagi.'; }
@@ -2646,8 +2651,8 @@ function kunci(){
   tampil(IK+'<h2 id="pinJudul">Suanggi Geotag terkunci</h2><p>'+(pesanKunci||'Masukkan PIN untuk membuka.')+'</p>'+
    '<input id="pIn" class="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" aria-label="PIN" placeholder="••••">'+
    '<div class="perr" id="pErr" role="alert"></div><div class="pact"><button type="button" id="pOk">Buka</button></div>'+
-   '<div class="pact" id="pGWrap" style="display:none"><button type="button" class="sec" id="pGoogle">Masuk lewat halaman Google</button></div>'+
-   '<p style="margin-top:14px;font-size:.75rem">'+(RANTAI()?'Kode berganti tiap hari pukul 05.00. Minta kode terbaru kepada admin.':API()?'PIN berganti otomatis. Minta PIN terbaru kepada admin.':TETAP()?'Lupa PIN? Pemilik aplikasi dapat mengganti baris PIN_TETAP di index.html.':'Lupa PIN? Hapus data situs browser ini untuk mengatur ulang.')+'</p>');
+   '<div class="pact" id="pGWrap" style="display:none"><button type="button" class="sec" id="pGoogle">.</button></div>'+
+   '<p style="margin-top:14px;font-size:.75rem" data-gerbang="v6">'+(RANTAI()?'Kode berganti tiap hari pukul 05.00. Minta kode terbaru kepada admin.':API()?'PIN berganti otomatis. Minta PIN terbaru kepada admin.':TETAP()?'Lupa PIN? Pemilik aplikasi dapat mengganti baris PIN_TETAP di index.html.':'Lupa PIN? Hapus data situs browser ini untuk mengatur ulang.')+'</p>');
   $('pIn').addEventListener('input',angka);
   $('pIn').addEventListener('keydown',e=>{if(e.key==='Enter')buka();});
   $('pOk').addEventListener('click',buka);
@@ -2738,6 +2743,7 @@ function papan(){
   });
   inp.addEventListener('focus',sync); inp.addEventListener('blur',sync);
   new MutationObserver(sync).observe(inp,{attributes:true,attributeFilter:['disabled']});
+  setTimeout(()=>pb.classList.add('siap'),1500);
   otp={pb,inp,row,sync,N}; sync();
 }
 async function buka(){

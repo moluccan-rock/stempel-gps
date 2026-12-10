@@ -2671,7 +2671,7 @@ async function bukaAsli(){
   if(inp.value.length<(RANTAI()?10:4)){er.textContent=RANTAI()?'Kode harian terdiri dari 10 huruf/angka.':'PIN minimal 4 angka.';return;}
   $('pOk').disabled=true;
   let benar=false, srv=null;
-  if(API()&&window.PIN_PUB&&ls.get('sg_jalur')==='google'&&/^\d{4,8}$/.test(inp.value)){ er.textContent='Membuka halaman Google…'; masukGoogle(); return; }
+  try{ls.del('sg_jalur');}catch(e){}
   pinKetik=inp.value;
   if(RANTAI()){
     const rr=await rantaiOk(inp.value); benar=rr===true;
@@ -2682,11 +2682,7 @@ async function bukaAsli(){
   if(!benar&&API()){
     inp.value=''; $('pOk').disabled=false;
     if(!srv||srv.galat){er.textContent='Tidak bisa menghubungi server. Periksa internet lalu coba lagi.'+(srv&&srv.rinci?' [Kode: '+srv.rinci+']':'');
-      if(window.PIN_PUB){
-        $('pGWrap').style.display='flex';pinTerakhir=pinKetik;inp.value=pinKetik;
-        if(!(srv&&srv.err)&&navigator.onLine!==false&&/^\d{4,8}$/.test(pinKetik)){er.style.color='var(--muted)';er.textContent='Jalur langsung diblokir browser. Memindahkan ke halaman Google…';setTimeout(masukGoogle,700);}
-        else er.textContent+=' Ketuk "Masuk lewat halaman Google" (PIN yang sama).';
-      }
+      pinTerakhir=pinKetik; inp.value=pinKetik; er.textContent+=' Ketik ulang lalu coba lagi.';
       inp.focus();return;}
     if(srv.jeda){gagal.set({n:5,until:Date.now()+srv.jeda*1000});jedaCek();} else {er.textContent=srv.pesan||'PIN salah.';inp.focus();}
     return;

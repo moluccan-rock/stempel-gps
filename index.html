@@ -2686,8 +2686,8 @@ async function bukaAsli(){
   else { try{benar=await cocok(inp.value);}catch(e){} }
   if(!benar&&API()){
     inp.value=''; $('pOk').disabled=false;
-    if(!srv||srv.galat){er.textContent='Tidak bisa menghubungi server. Periksa internet lalu coba lagi.'+(srv&&srv.rinci?' [Kode: '+srv.rinci+']':'');
-      pinTerakhir=pinKetik; inp.value=pinKetik; er.textContent+=' Ketik ulang lalu coba lagi.';
+    if(!srv||srv.galat){er.textContent='Server PIN tidak bisa dijangkau. Periksa internet. Jika internet normal, admin perlu mengatur akses deployment Apps Script ke "Siapa saja" (Anyone).';er.title=(srv&&srv.rinci)||'';
+      pinTerakhir=pinKetik;
       inp.focus();return;}
     if(srv.jeda){gagal.set({n:5,until:Date.now()+srv.jeda*1000});jedaCek();} else {er.textContent=srv.pesan||'PIN salah.';inp.focus();}
     return;

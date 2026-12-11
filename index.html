@@ -902,92 +902,152 @@ function lokasiSaya(){
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 
 // Bangun daftar query dari paling spesifik -> paling umum
-function bangunQueryPencarian(){
-  const nama=$('nama').value.trim();
-  const alamat=$('alamat').value.trim();
-  const list=[];
-  const push=q=>{ q=(q||'').replace(/\s+/g,' ').trim(); if(q.length>=4&&!list.includes(q)) list.push(q); };
-
-  // Bug #24: kota dari title "Kota, Provinsi, Indonesia"
-  const kota=nama?nama.split(',')[0].trim():'';
-
-  // Saat alamat terisi lengkap: bentuk PERTAMA = alamat lengkap + kota
-  // (street-first: "Jalan ..., Kelurahan, Kecamatan, Kota") — bentuk paling alami utk Nominatim,
-  // supaya tombol cari menemukan titik persis alamat yang diisikan secara online
-  if(alamat&&kota) push(alamat+', '+kota);
-  if(nama&&alamat) push(nama+', '+alamat);
-  if(alamat) push(alamat);
-  if(nama) push(nama);
-  // Strip bagian depan alamat satu per satu (jalan biasanya membuat pencarian gagal)
-  if(alamat){
-    const bagian=alamat.split(',').map(p=>p.trim()).filter(Boolean);
-    for(let i=1;i<bagian.length;i++){
-      push(bagian.slice(i).join(', '));
-      if(kota) push(bagian.slice(i).join(', ')+', '+kota);
-    }
-  }
-  // Kota dari title "Kota, Provinsi, Indonesia"
-  if(kota) push(kota+', Indonesia');
-  // Batasi maksimal 6 query agar tidak spam Nominatim
-  return list.slice(0,6);
+/* ---------- Pencarian lokasi pintar: terkunci di wilayah (kota/provinsi), toleran salah ketik ---------- */
+const kompak=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\b(jalan|jl|gang|gg|lorong|lr|kelurahan|kel|kecamatan|kec|kota|kabupaten|kab|provinsi|desa)\b\.?/g,' ').replace(/[^a-z0-9]/g,'');
+function jarakEdit(a,b){
+  const m=a.length,n=b.length; if(!m)return n; if(!n)return m;
+  let p=Array.from({length:n+1},(_,j)=>j);
+  for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c;}
+  return p[n];
 }
-
+function mirip(x,y){                                   // 0..1 — abaikan spasi/awalan; satu-dua huruf beda tetap tinggi
+  const a=kompak(x),b=kompak(y); if(!a||!b)return 0; if(a===b)return 1;
+  const pendek=Math.min(a.length,b.length);
+  if(pendek>=4&&(a.includes(b)||b.includes(a)))return 0.9;
+  return Math.max(0,1-jarakEdit(a,b)/Math.max(a.length,b.length));
+}
+function uraiAlamat(){
+  let nama=$('nama').value.trim(); if(!sudahDiisi(nama,DEFAULT_NAMA)) nama='';
+  let alamat=$('alamat').value.trim(); if(!sudahDiisi(alamat,DEFAULT_ALAMAT)) alamat='';
+  const np=nama.split(',').map(s=>s.trim()).filter(Boolean);
+  const buangAwalan=s=>s.replace(/^(kota administrasi|kota|kabupaten|kab\.?|provinsi|prov\.?)\s+/i,'').trim();
+  const kota=np[0]?buangAwalan(np[0]):'', prov=(np[1]&&!/^indonesia$/i.test(np[1]))?buangAwalan(np[1]):'';
+  const a=alamat.replace(/\b(?:rt|rw)\.?\s*\d+(?:\s*\/\s*\d+)?/ig,' ').replace(/\bno\.?\s*\d+\w*/ig,' ').replace(/\s+/g,' ').trim();
+  const ambil=re=>{const m=a.match(re);return m?m[1].trim().replace(/[.,\s]+$/,''):'';};
+  let jalan=ambil(/\b(?:jl\.?|jalan|gg\.?|gang|lorong|lr\.?)\s+([^,]+?)(?=,|\s+(?:kel|kec|desa|kab|kota|kode)\b|$)/i);
+  let kel=ambil(/\b(?:kel(?:urahan)?\.?|desa)\s+([^,]+?)(?=,|\s+(?:kec|kab|kota)\b|$)/i);
+  let kec=ambil(/\bkec(?:amatan)?\.?\s+([^,]+?)(?=,|\s+(?:kel|kab|kota)\b|$)/i);
+  if(!jalan&&!kel&&!kec&&a){                            // ditulis polos tanpa awalan: "Pattimura, Batu Meja, Sirimau"
+    const p=a.split(',').map(s=>s.trim()).filter(Boolean).filter(s=>kompak(s)!==kompak(kota)&&kompak(s)!==kompak(prov));
+    if(p.length>=3){jalan=p[0];kel=p[1];kec=p[2];} else if(p.length===2){kel=p[0];kec=p[1];} else if(p.length===1){kec=p[0];}
+  }
+  return {nama,alamat,kota,prov,jalan,kel,kec};
+}
+const dalamKotak=(lat,lon,b)=>!b||(lat>=b[0]&&lat<=b[1]&&lon>=b[2]&&lon<=b[3]);
+const padKotak=(b,d)=>[b[0]-d,b[1]+d,b[2]-d,b[3]+d];
+async function nomCari(q,kotak,limit){
+  let url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit='+(limit||6)+'&addressdetails=1&accept-language=id&countrycodes=id&q='+encodeURIComponent(q);
+  if(kotak) url+='&viewbox='+[kotak[2],kotak[1],kotak[3],kotak[0]].join(',')+'&bounded=1';
+  const r=await fetch(url); if(!r.ok) throw new Error('HTTP '+r.status);
+  return await r.json();
+}
+async function photonCari(q,kotak,pusat){                // mesin ke-2: toleran salah ketik
+  let url='https://photon.komoot.io/api/?limit=8&q='+encodeURIComponent(q);
+  if(pusat) url+='&lat='+pusat[0]+'&lon='+pusat[1];
+  if(kotak) url+='&bbox='+[kotak[2],kotak[0],kotak[3],kotak[1]].join(',');
+  const r=await fetch(url); if(!r.ok) throw new Error('HTTP '+r.status);
+  const j=await r.json();
+  return (j.features||[]).filter(f=>f&&f.geometry&&f.properties&&(f.properties.countrycode||'ID')==='ID').map(f=>{const p=f.properties;
+    return {lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],display_name:[p.name,p.street,p.locality,p.district,p.city,p.state].filter(Boolean).join(', '),
+      address:{road:p.street||(p.osm_key==='highway'?p.name:''),suburb:p.locality||'',village:'',city_district:p.district||'',city:p.city||p.county||'',state:p.state||'',name:p.name||''}};});
+}
+function nilaiKandidat(c,u){                             // seberapa cocok hasil dengan alamat yang DITULIS (nama jalan/kelurahan/kecamatan)
+  const ad=c.address||{}, bag=String(c.display_name||'').split(',').map(s=>s.trim());
+  const semua=Object.keys(ad).map(k=>ad[k]).filter(v=>typeof v==='string'&&v).concat(bag);
+  const terbaik=t=>t?Math.max(0,...semua.map(v=>mirip(t,v))):null;
+  const jalanC=[ad.road,ad.pedestrian,ad.footway,ad.path,ad.name,bag[0]].filter(Boolean);
+  const sJalan=u.jalan?Math.max(0,...jalanC.map(v=>mirip(u.jalan,v))):null;
+  const sKel=terbaik(u.kel), sKec=terbaik(u.kec);
+  const bobot=[[sJalan,.5],[sKel,.3],[sKec,.2]].filter(x=>x[0]!==null);
+  const tot=bobot.reduce((a,x)=>a+x[1],0);
+  return {skor:tot?bobot.reduce((a,x)=>a+x[0]*x[1],0)/tot:0,sJalan,sKel,sKec};
+}
+function pilihTerbaik(daftar,u,kotak,syarat){
+  let best=null;
+  (daftar||[]).forEach(c=>{
+    const lat=parseFloat(c.lat),lon=parseFloat(c.lon); if(isNaN(lat)||isNaN(lon)||!dalamKotak(lat,lon,kotak))return;
+    if(!kotak&&(u.kota||u.prov)){                         // wilayah tak bisa dikunci → hasil wajib menyebut kota/provinsi yang ditulis
+      const ad=c.address||{}, v=Object.keys(ad).map(k=>ad[k]).filter(x=>typeof x==='string'&&x).concat(String(c.display_name||'').split(',').map(x=>x.trim()));
+      const ada=t=>t&&v.some(x=>mirip(t,x)>=0.8);
+      if(!(ada(u.kota)||ada(u.prov)))return;
+    }
+    const n=nilaiKandidat(c,u); if(!syarat(n))return;
+    if(!best||n.skor>best.n.skor)best={c:c,n:n};
+  });
+  return best;
+}
 async function cariKoordinat(){
   const btn=$('btnCari'); btn.disabled=true;
   const btnR=$('btnReverse'); if(btnR) btnR.disabled=true;
   const btnA=$('btnAcak'); if(btnA) btnA.disabled=true;
-  const queries=bangunQueryPencarian();
-
-  if(queries.length===0){
-    alert('Isi nama tempat dan alamat detail dengan jelas.');
-    btn.disabled=false; if(btnR)btnR.disabled=false; if(btnA)btnA.disabled=false;
-    return;
+  const aktifLagi=()=>setTimeout(()=>{btn.disabled=false; if(btnR)btnR.disabled=false; if(btnA)btnA.disabled=false;},1100);
+  const u=uraiAlamat();
+  if(!u.kota&&!u.prov&&!u.jalan&&!u.kel&&!u.kec){
+    alert('Isi nama tempat (Kota, Provinsi, Indonesia) dan alamat detail dengan jelas.');
+    aktifLagi(); return;
   }
+  let lastErr=null, nPanggil=0;
+  const jeda=async()=>{ if(nPanggil++>0) await delay(1150); };   // hormati batas 1 request/detik Nominatim
+  const aman=async fn=>{ try{ return await fn(); }catch(e){ lastErr=e; return null; } };
 
-  let lastErr=null, found=null, usedQuery='';
-  for(let i=0;i<queries.length;i++){
-    const q=queries[i];
-    setStatus(`⏳ Mencari lokasi (${i+1}/${queries.length}): "${q}"...`);
-    try{
-      const res=await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&accept-language=id&q=${encodeURIComponent(q)}`);
-      if(!res.ok) throw new Error('HTTP '+res.status);
-      const data=await res.json();
-      if(data&&data.length>0){ found=data[0]; usedQuery=q; break; }
-    }catch(err){ lastErr=err; }
-    if(i<queries.length-1) await delay(1150);   // hormati batas 1 request/detik Nominatim
+  // 1) Kunci wilayah: cari kota/provinsi dulu → kotak batas. Semua pencarian berikutnya HANYA di dalam kotak ini.
+  setStatus('⏳ Menentukan wilayah: '+[u.kota,u.prov].filter(Boolean).join(', ')+'...');
+  let wil=null;
+  const cobaWil=[];
+  if(u.kota&&u.prov) cobaWil.push(u.kota+', '+u.prov+', Indonesia');
+  if(u.kota) cobaWil.push(u.kota+', Indonesia');
+  if(u.prov) cobaWil.push(u.prov+', Indonesia');
+  for(const q of cobaWil){
+    await jeda(); const r=await aman(()=>nomCari(q,null,3));
+    const h=(r||[]).find(x=>x.boundingbox&&x.boundingbox.length===4);
+    if(h){const b=h.boundingbox.map(parseFloat); wil={kotak:padKotak([b[0],b[1],b[2],b[3]],0.03),pusat:[parseFloat(h.lat),parseFloat(h.lon)],nama:q}; break;}
   }
+  if(!wil){                                              // tanpa kota/provinsi: pakai titik foto saat ini sebagai patokan (±1°)
+    const la=parseFloat($('lat').value), lo=parseFloat($('lng').value);
+    if(!u.kota&&!u.prov&&!isNaN(la)&&!isNaN(lo)) wil={kotak:[la-1,la+1,lo-1,lo+1],pusat:[la,lo],nama:'sekitar titik foto'};
+  }
+  const kotak=wil?wil.kotak:null, pusat=wil?wil.pusat:null;
+  const konteks=[u.kota,u.prov].filter(Boolean).join(', ');
 
-  if(found){
+  // 2) Tangga pencarian: jalan → kelurahan → kecamatan → pusat kota. Tiap tingkat: Nominatim lalu Photon (toleran typo).
+  const tingkat=[];
+  if(u.jalan) tingkat.push({nama:'jalan',q:[u.jalan,u.kel,u.kec,konteks],syarat:n=>n.sJalan>=0.75&&n.skor>=0.72});
+  if(u.kel) tingkat.push({nama:'kelurahan',q:[u.kel,u.kec,konteks],syarat:n=>n.sKel>=0.75&&n.skor>=0.72});
+  if(u.kec) tingkat.push({nama:'kecamatan',q:[u.kec,konteks],syarat:n=>n.sKec>=0.75});
+  let hasil=null, level='', dipakai='';
+  for(const t of tingkat){
+    const q=t.q.filter(Boolean).join(', ');
+    setStatus('⏳ Mencari '+t.nama+': "'+q+'"...');
+    await jeda(); let r=await aman(()=>nomCari((t.nama==='jalan'?'Jalan ':'')+q,kotak,6));
+    hasil=pilihTerbaik(r,u,kotak,t.syarat);
+    if(!hasil){ r=await aman(()=>photonCari(q,kotak,pusat)); hasil=pilihTerbaik(r,u,kotak,t.syarat); }
+    if(hasil){ level=t.nama; dipakai=q; break; }
+  }
+  if(!hasil&&wil){ hasil={c:{lat:wil.pusat[0],lon:wil.pusat[1],address:{},display_name:wil.nama},n:{skor:0}}; level='kota'; dipakai=wil.nama; }
+
+  if(hasil){
+    const found=hasil.c;
     $('lat').value=parseFloat(found.lat).toFixed(6);
     $('lng').value=parseFloat(found.lon).toFixed(6);
     const fmt=formatAlamat(found.address, found.display_name);
-    // Bug #25: alamat & nama yang sudah diketik user TIDAK ditimpa hasil Nominatim —
-    // supaya metadata foto persis sama dgn yang diketik. Hanya isi kalau masih kosong/placeholder.
+    // Alamat & nama yang sudah diketik user TIDAK ditimpa hasil pencarian (metadata foto = persis yang diketik)
     if(!sudahDiisi($('nama').value,DEFAULT_NAMA) && fmt.title) $('nama').value=fmt.title;
     if(!sudahDiisi($('alamat').value,DEFAULT_ALAMAT) && fmt.alamat) $('alamat').value=fmt.alamat;
-    // Bug #24: simpan titik jangkar alamat terisi — dipakai "Lokasi acak terdekat"
-    // supaya titik acak selalu dalam radius alamat terisi & tidak keluar kecamatan
-    jangkar={
-      lat:parseFloat(found.lat),
-      lng:parseFloat(found.lon),
-      kecamatan:ambilKecamatan(found.address),
-      sumber:'cari: "'+usedQuery+'"'
-    };
-    exifNote=' (lokasi via: "'+usedQuery+'")';
-    setStatus(jangkar.kecamatan
-      ?'✅ Titik alamat ditemukan online: "'+usedQuery+'". Kecamatan: '+jangkar.kecamatan+' — tombol "Lokasi acak terdekat" dikunci di kecamatan ini.'
-      :'✅ Lokasi ditemukan lewat pencarian: "'+usedQuery+'". Gunakan "Lokasi acak terdekat" untuk variasi titik.');
+    jangkar={lat:parseFloat(found.lat),lng:parseFloat(found.lon),kecamatan:ambilKecamatan(found.address)||u.kec||'',sumber:'cari: "'+dipakai+'"'};
+    exifNote=' (lokasi via: "'+dipakai+'")';
+    const koreksi=[];
+    const ad=found.address||{};
+    [['jalan',u.jalan,ad.road],['kelurahan',u.kel,ad.suburb||ad.village||ad.neighbourhood],['kecamatan',u.kec,ad.city_district]].forEach(x=>{ if(x[1]&&x[2]&&kompak(x[1])!==kompak(x[2])&&mirip(x[1],x[2])>=0.75) koreksi.push('"'+x[1]+'" ≈ "'+x[2]+'"'); });
+    const tk={jalan:'✅ Titik jalan ditemukan',kelurahan:'⚠️ Jalan tidak ditemukan — titik diambil di tingkat kelurahan',kecamatan:'⚠️ Jalan/kelurahan tidak ditemukan — titik diambil di tingkat kecamatan',kota:'⚠️ Alamat rinci tidak ditemukan — titik diambil di pusat '+(wil?wil.nama:'wilayah')};
+    setStatus(tk[level]+(wil&&level!=='kota'?' (dalam wilayah '+(u.kota||u.prov)+')':'')+'. Pencarian: "'+dipakai+'"'+(koreksi.length?'. Nama dicocokkan: '+koreksi.join('; '):'')+(level==='jalan'?'':'. Periksa titiknya; cek ejaan alamat bila perlu.')+(jangkar.kecamatan&&level!=='kota'?'. Kecamatan: '+jangkar.kecamatan+' — "Lokasi acak terdekat" dikunci di sini.':''));
     if(img) render();
   }else{
-    const msg=lastErr
-      ?'⚠️ Gagal menghubungi server pencarian ('+lastErr.message+'). Periksa koneksi internet.'
-      :'⚠️ Lokasi tidak ditemukan untuk semua variasi alamat.';
-    setStatus(msg);
+    setStatus(lastErr?'⚠️ Gagal menghubungi server pencarian ('+lastErr.message+'). Koordinat tidak diubah.':'⚠️ Lokasi tidak ditemukan. Koordinat lama tidak diubah.');
     alert(lastErr
       ?'Gagal menghubungi server pencarian lokasi.\n\nPeriksa koneksi internet Anda, lalu coba lagi.'
-      :'Lokasi tidak ditemukan setelah beberapa variasi pencarian.\n\nTips:\n• Gunakan format: jalan, kelurahan, kecamatan, kota\n• Atau cukup: "Sirimau, Ambon" (kecamatan, kota)\n• Contoh: "Benteng, Sirimau, Ambon"');
+      :'Lokasi tidak ditemukan di wilayah "'+(konteks||'yang diisi')+'".\n\nTips:\n• Isi nama tempat: "Kota, Provinsi, Indonesia"\n• Cek ejaan kota dan kelurahan/kecamatan\n• Koordinat lama TIDAK diubah');
   }
-  setTimeout(()=>{btn.disabled=false; if(btnR)btnR.disabled=false; if(btnA)btnA.disabled=false;},1100);
+  aktifLagi();
 }
 
 /* ---------- Bug #22 + #24 + #25: Lokasi acak — radius tetap 100–200 m dari titik alamat,

@@ -338,6 +338,16 @@ window.BATAS_PERANGKAT='hp';/*BATAS*/
  @keyframes burst{0%{opacity:.9;transform:scale(.9)}100%{opacity:0;transform:scale(2.1)}}
  @keyframes keluar{to{opacity:0;transform:scale(.95) translateY(-8px)}}
  #pinLock .pbox.siap .ob{animation:none} #pinLock .pbox.siap .ob.pop{animation:pop .22s ease}
+ #pinLock .beli{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:10px}
+ #pinLock .tautan{background:none;border:0;color:var(--c);font:600 .8125rem system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:34px;padding:4px 8px;display:inline-block;text-align:center}
+ #pinLock .bin{margin:6px 0 0;min-height:46px;border-radius:12px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);color:#fff;padding:0 14px;font-size:16px}
+ #pinLock .qrb{background:#fff;border-radius:14px;padding:6px;width:min(236px,70vw);margin:6px auto 0;color:#334}
+ #pinLock .qrb svg{display:block;width:100%;height:auto}
+ #pinLock .qrn{font-size:1.5rem;font-weight:800;margin-top:10px;color:#fff;letter-spacing:.01em}
+ #pinLock .qrs{font-size:.8125rem;color:var(--muted);margin:2px 0 4px}
+ #pinLock .spin{width:30px;height:30px;margin:6px auto 10px;border-radius:50%;border:3px solid rgba(255,255,255,.2);border-top-color:var(--c);animation:putar .8s linear infinite}
+ #pinLock .kodeb{font:800 2rem/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.3em;color:#4ade80;margin:10px 0 8px;text-shadow:0 0 18px rgba(74,222,128,.6)}
+ .sisaakses{align-self:center;font-size:.8125rem;color:var(--muted);padding:4px 10px;border:1px solid var(--line,rgba(255,255,255,.2));border-radius:999px}
  @keyframes hijau{0%{transform:scale(1);background:rgba(74,222,128,.05)}45%{transform:scale(1.22) translateY(-5px);background:rgba(74,222,128,.55);box-shadow:0 0 26px rgba(74,222,128,.9)}100%{transform:scale(1);background:rgba(74,222,128,.18)}}
  @keyframes merah{0%,100%{background:rgba(248,113,113,.05)}40%{background:rgba(248,113,113,.5);box-shadow:0 0 24px rgba(248,113,113,.9)}}
  @keyframes cahaya{0%{opacity:0;transform:scale(.4)}40%{opacity:.8}100%{opacity:0;transform:scale(1.8)}}
@@ -388,6 +398,10 @@ window.PIN_TETAP=null;
 window.PIN_API="https://script.google.com/macros/s/AKfycbzns9_3gHPNQAC3JJWcv9NXpx1tH2Ceej5NZwhtdhg061hF28SJXaCM3ABkWBwTvWD9/exec";
 /* Kunci publik untuk memeriksa tanda tangan dari jalur "Masuk lewat halaman Google" (aman dipublikasikan). */
 window.PIN_PUB={"kty":"RSA","n":"6xVN13X0gqogGxr_RrGRRxSN7cRFSIDCJ8y6u7gCZTdBLtVdi50GPd7NJXOdjs5WKVbSOCgkVlnyyp8caX7n3ok-xUaJp9ey7QUPr13RnEGl7aSvCjPAkeyoAqlxyocTB5uW9cEnvqPxYp4CWHVrpkVkZ6AetBNPdDtZWgevu6IgEGFFou70RYILDFHbVH6Joernsbu2OrKw2z4J9eW3pNtF3WwKO7gjNZO8smYN5ciGBCzt-tHrZ-4T--a2-kqSDRL6vNVS7sx2EwACHWQozz49jaQk3FI2ITb43WoXcNsWsztHA-_lZb05IF19x1WDZg_6cHzcucWwhoheE_8xwQ","e":"AQAB","alg":"RS256","ext":true};
+/* PEMBAYARAN: QRIS statis (data publik), harga, dan username bot Telegram (tanpa @) untuk menerima kode. */
+window.QRIS_STATIK='00020101021126570011ID.DANA.WWW011893600915303661331802090366133180303UMI51440014ID.CO.QRIS.WWW0215ID10266298271670303UMI5204737253033605802ID5923e-Suanggi PKH, Komputer6005Ambon6105972316304C102';
+window.HARGA_AKSES=25000;
+window.BOT_USER='Suanggigeotag_bot';
 /* KODE HARIAN OFFLINE: tempel baris window.PIN_RANTAI=... dari email di sini (menggantikan null). Tanpa server, tanpa deploy. */
 window.PIN_RANTAI=null;
 try{if(window.PIN_RANTAI||window.PIN_API||window.PIN_TETAP||localStorage.getItem('sg_pin'))document.body.classList.add('pinlock')}catch(e){if(window.PIN_RANTAI||window.PIN_API||window.PIN_TETAP)document.body.classList.add('pinlock')}
@@ -401,7 +415,7 @@ try{if(window.PIN_RANTAI||window.PIN_API||window.PIN_TETAP||localStorage.getItem
   Suanggi Geotag
  </h1>
  <p>Stempel visual di gambar, plus metadata EXIF yang sama di dalam file.</p>
- <div class="pinbar"><button type="button" class="sec" id="pinKunci" style="display:none">🔒 Kunci sekarang</button><button type="button" class="sec" id="pinAtur">🔓 Pasang PIN</button><button type="button" class="sec" id="temaBtn" style="display:none">🎨 Tampilan</button></div>
+ <div class="pinbar"><span class="sisaakses" id="sisaAkses" style="display:none" aria-live="polite"></span><button type="button" class="sec" id="pinKunci" style="display:none">🔒 Kunci sekarang</button><button type="button" class="sec" id="pinAtur">🔓 Pasang PIN</button><button type="button" class="sec" id="temaBtn" style="display:none">🎨 Tampilan</button></div>
 </header>
 
 <!-- tab nav — 1 app, 2 tool -->
@@ -2592,20 +2606,127 @@ async function verifSg(str){                    // periksa tanda tangan RSA tanp
     return await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,dariB64u(p[2]),new TextEncoder().encode(ver+'.'+p[1]));
   }catch(e){return false;}
 }
-function lewatBingkai(pin){                      // jalur ke-3: formulir ke iframe tersembunyi, hasil lewat postMessage (tanpa pindah halaman)
+function lewatBingkai(o){                         // jalur ke-3: formulir ke iframe tersembunyi, hasil lewat postMessage (tanpa pindah halaman)
   return new Promise(res=>{
     const id='b'+Math.random().toString(36).slice(2,10), nm='sgf_'+id;
     const fr=document.createElement('iframe'); fr.name=nm; fr.style.cssText='position:absolute;width:0;height:0;border:0;opacity:0;pointer-events:none'; fr.setAttribute('aria-hidden','true'); fr.tabIndex=-1;
     const f=document.createElement('form'); f.method='POST'; f.action=API(); f.target=nm; f.style.display='none';
-    [['a','bingkai'],['pin',pin],['cid',cid()],['id',id]].forEach(([n,v])=>{const i=document.createElement('input');i.type='hidden';i.name=n;i.value=v;f.appendChild(i);});
+    const isi=Object.assign({a:'bingkai',rid:id,cid:cid()},o);
+    Object.keys(isi).forEach(n=>{const i=document.createElement('input');i.type='hidden';i.name=n;i.value=isi[n];f.appendChild(i);});
     let t=0, sudah=false;
     const fin=r=>{if(sudah)return;sudah=true;clearTimeout(t);removeEventListener('message',on);fr.remove();f.remove();res(r);};
-    const on=e=>{const d=e.data; if(!d||d.sg!==1||d.id!==id||!/(^|\.)(googleusercontent|google)\.com$/.test(String(e.origin).replace(/^https:\/\//,''))) return; fin(d);};
+    const on=e=>{const d=e.data; if(!d||d.sg!==1||d.rid!==id||!/(^|\.)(googleusercontent|google)\.com$/.test(String(e.origin).replace(/^https:\/\//,''))) return; fin(d);};
     addEventListener('message',on);
-    t=setTimeout(()=>fin({galat:1,rinci:'bingkai: tidak ada balasan (server belum diperbarui atau diblokir)'}),20000);
+    t=setTimeout(()=>fin({galat:1,rinci:'bingkai: tidak ada balasan (server belum diperbarui atau diblokir)'}),o.m==='bukti'?60000:20000);
     document.body.appendChild(fr); document.body.appendChild(f); f.submit();
   });
 }
+/* ---- beli akses 7 hari: QRIS dinamis + bukti bayar ke bot Telegram ---- */
+const QRIS=()=>window.QRIS_STATIK||'';
+const rupiah=n=>'Rp'+String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+function crc16(s){let c=0xFFFF;for(let i=0;i<s.length;i++){c^=s.charCodeAt(i)<<8;for(let k=0;k<8;k++)c=(c&0x8000)?((c<<1)^0x1021)&0xFFFF:(c<<1)&0xFFFF;}return c.toString(16).toUpperCase().padStart(4,'0');}
+function qrisDinamis(statik,nominal){                  // ubah QRIS statis → dinamis bernominal (TLV), hitung ulang CRC
+  const t=[];let i=0,s=String(statik).trim();
+  while(i+4<=s.length){const tag=s.substr(i,2),n=parseInt(s.substr(i+2,2),10);if(isNaN(n)||i+4+n>s.length)return '';t.push([tag,s.substr(i+4,n)]);i+=4+n;}
+  const a=String(nominal),o=[];let sisip=false;
+  const urut=t.filter(x=>x[0]!=='54'&&x[0]!=='63');
+  urut.forEach(x=>{ if(x[0]==='01')x[1]='12'; if(!sisip&&x[0]==='58'){o.push(['54',a]);sisip=true;} o.push(x); });
+  if(!sisip)o.push(['54',a]);
+  const body=o.map(x=>x[0]+String(x[1].length).padStart(2,'0')+x[1]).join('')+'6304';
+  return body+crc16(body);
+}
+let qrLib=null;
+function muatQr(){return qrLib||(qrLib=new Promise((res,rej)=>{if(window.qrcode)return res();const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';s.onload=()=>res();s.onerror=()=>{qrLib=null;rej(new Error('qr'));};document.head.appendChild(s);}));}
+function kartu(html){tampil(html);const pb=box.querySelector('.pbox');pb.insertAdjacentHTML('afterbegin','<i class="pc1"></i><i class="pc2"></i>');return pb;}
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let pollT=0, cdT=0;
+function henti(){clearTimeout(pollT);clearInterval(cdT);}
+function kecilkan(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{try{const sk=Math.min(1,1000/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*sk));c.height=Math.max(1,Math.round(im.height*sk));c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.72).split(',')[1]);}catch(e){rej(e);}};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('gambar'));};im.src=u;});}
+const pesanOrder=()=>{try{return JSON.parse(ls.get('sg_order')||'null');}catch(e){return null;}};
+function tombolBeli(){
+  const wrap=document.createElement('div');wrap.className='beli';
+  const o=pesanOrder(), ada=o&&Date.now()-o.t<48*3600*1000&&!o.selesai;
+  wrap.innerHTML='<button type="button" class="tautan" id="pBeli">Belum punya kode? Beli akses 7 hari ('+rupiah(window.HARGA_AKSES||25000)+')</button>'+(ada?'<button type="button" class="tautan" id="pLanjut">Lanjutkan pesanan '+rupiah(o.tot)+'</button>':'');
+  return wrap;
+}
+function viewBeli(){
+  henti();
+  const pb=kartu('<h2>Beli akses <span class="acc">7 hari</span></h2><p>'+rupiah(window.HARGA_AKSES||25000)+' per minggu. Bayar lewat QRIS, kirim bukti bayar, lalu kode akses muncul otomatis setelah admin menyetujui.</p>'+
+    '<input id="bNama" class="bin" type="text" maxlength="40" placeholder="Nama Anda" autocomplete="name" aria-label="Nama">'+
+    '<div class="perr" id="bErr" role="alert"></div>'+
+    '<button type="button" class="pbtn" id="bLanjut"><span class="plbl">Buat kode pembayaran</span></button>'+
+    '<button type="button" class="tautan" id="bBatal">Kembali</button>');
+  pb.style.animation='none';
+  $('bBatal').addEventListener('click',()=>{henti();terkunci=false;kunci();});
+  $('bLanjut').addEventListener('click',async()=>{
+    const nama=$('bNama').value.trim(); if(nama.length<2){$('bErr').textContent='Isi nama Anda dulu.';return;}
+    $('bLanjut').disabled=true;$('bLanjut').firstChild.textContent='Membuat…';$('bErr').textContent='';
+    const r=await lewatBingkai({m:'pesan',nama:nama});
+    if(!r||r.galat||!r.ok){$('bErr').textContent=(r&&r.pesan)||'Tidak bisa menghubungi server. Coba lagi.';$('bLanjut').disabled=false;$('bLanjut').firstChild.textContent='Buat kode pembayaran';return;}
+    ls.set('sg_order',JSON.stringify({id:r.id,tot:r.tot,t:Date.now()}));
+    viewBayar({id:r.id,tot:r.tot,t:Date.now()});
+  });
+  fokus('bNama');
+}
+async function viewBayar(o){
+  henti();
+  const pb=kartu('<h2>Bayar <span class="acc">'+rupiah(o.tot)+'</span></h2><p>Scan QRIS, bayar <b>tepat sesuai nominal</b> (termasuk 3 angka terakhir), lalu kirim bukti bayarnya.</p>'+
+    '<div class="qrb" id="qrBox"><span class="muted">Membuat QR…</span></div>'+
+    '<div class="qrn">'+esc(rupiah(o.tot))+'</div><div class="qrs" id="qrSisa"></div>'+
+    '<div class="perr" id="bErr" role="alert"></div>'+
+    '<input type="file" id="bFoto" accept="image/*" hidden>'+
+    '<button type="button" class="pbtn" id="bKirim"><span class="plbl">Kirim bukti bayar</span></button>'+
+    '<button type="button" class="tautan" id="bBatal">Kembali</button>');
+  pb.style.animation='none';
+  $('bBatal').addEventListener('click',()=>{henti();terkunci=false;kunci();});
+  const akhir=o.t+30*60000;
+  const tik=()=>{const s=Math.max(0,Math.round((akhir-Date.now())/1000));const e=$('qrSisa');if(!e){henti();return;}e.textContent=s>0?'Berlaku '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+' lagi':'Waktu habis. Jika sudah membayar, tetap kirim bukti.';};
+  tik();cdT=setInterval(tik,1000);
+  try{await muatQr();const q=qrcode(0,'M');q.addData(qrisDinamis(QRIS(),o.tot));q.make();const e=$('qrBox');if(e)e.innerHTML=q.createSvgTag({cellSize:6,margin:3,scalable:true});}
+  catch(e){const b=$('qrBox');if(b)b.textContent='QR gagal dimuat. Periksa internet lalu buka ulang.';}
+  $('bKirim').addEventListener('click',()=>$('bFoto').click());
+  $('bFoto').addEventListener('change',async ev=>{
+    const f=ev.target.files&&ev.target.files[0]; if(!f)return;
+    $('bKirim').disabled=true;$('bKirim').firstChild.textContent='Mengirim…';$('bErr').textContent='';
+    try{
+      const img=await kecilkan(f);
+      const r=await lewatBingkai({m:'bukti',id:o.id,img:img});
+      if(r&&r.ok){o.bukti=1;ls.set('sg_order',JSON.stringify(o));viewTunggu(o);return;}
+      $('bErr').textContent=(r&&r.pesan)||'Gagal mengirim bukti. Coba lagi.';
+    }catch(e){$('bErr').textContent='Gambar tidak bisa dibaca. Pilih foto/screenshot lain.';}
+    $('bKirim').disabled=false;$('bKirim').firstChild.textContent='Kirim bukti bayar';ev.target.value='';
+  });
+}
+function viewTunggu(o){
+  henti();
+  const bot=window.BOT_USER?'<a class="tautan" id="bBot" href="https://t.me/'+esc(window.BOT_USER)+'?start='+esc(o.id)+'" target="_blank" rel="noopener">Terima kode juga di Telegram</a>':'';
+  const pb=kartu('<h2>Menunggu <span class="acc">persetujuan</span></h2><p>Bukti bayar '+esc(rupiah(o.tot))+' sudah dikirim ke admin. Kode akses akan muncul di sini otomatis. Halaman ini boleh dibiarkan terbuka.</p>'+
+    '<div class="spin" aria-hidden="true"></div><div class="perr" id="bErr" role="alert"></div>'+bot+
+    '<button type="button" class="tautan" id="bBatal">Kembali ke layar kode</button>');
+  pb.style.animation='none';
+  $('bBatal').addEventListener('click',()=>{henti();terkunci=false;kunci();});
+  const cek=async()=>{
+    if(!$('bBatal')){henti();return;}
+    const r=await lewatBingkai({m:'status',id:o.id});
+    if(r&&r.ok&&r.st==='ok'&&r.kode){ henti(); ls.set('sg_order',JSON.stringify({id:o.id,tot:o.tot,t:o.t,selesai:1})); viewKode(r); return; }
+    if(r&&r.ok&&r.st==='tolak'){ henti(); ls.set('sg_order',JSON.stringify({id:o.id,tot:o.tot,t:o.t,selesai:1})); $('bErr').textContent='Bukti bayar ditolak admin. Hubungi admin atau buat pesanan baru.'; const sp=box.querySelector('.spin'); if(sp)sp.remove(); return; }
+    if(r&&r.ok&&r.st==='hilang'){ henti(); ls.del('sg_order'); $('bErr').textContent='Pesanan tidak ditemukan. Buat pesanan baru.'; return; }
+    pollT=setTimeout(cek,6000);
+  };
+  pollT=setTimeout(cek,1500);
+}
+function viewKode(r){
+  const pb=kartu('<h2><span class="acc">Disetujui</span></h2><p>Kode akses Anda (berlaku '+(r.hari||7)+' hari):</p><div class="kodeb">'+esc(r.kode)+'</div><p>Membuka aplikasi…</p>');
+  pb.style.animation='none';
+  setTimeout(()=>{terkunci=false;kunci();setTimeout(()=>{const i=$('pIn');if(i&&!i.disabled){i.value=r.kode;buka();}},350);},1600);
+}
+function sisaMulai(exp){
+  clearInterval(sisaT); const el=$('sisaAkses'); if(!el||!exp){if(el)el.style.display='none';return;}
+  const f=()=>{const ms=exp-Date.now(); if(ms<=0){clearInterval(sisaT);el.style.display='none';pesanKunci='Masa aktif kode berakhir. Beli akses baru atau masukkan kode lain.';tok=null;terkunci=false;kunci();return;}
+    const h=Math.floor(ms/36e5),d=Math.floor(h/24); el.textContent=d>=1?'Sisa '+d+' hari '+(h%24)+' jam':'Sisa '+h+' jam '+Math.floor(ms%36e5/6e4)+' mnt'; el.style.display='';};
+  f(); sisaT=setInterval(f,30000);
+}
+let sisaT=0;
 function masukGoogle(){ /* dinonaktifkan: PIN selalu diperiksa di halaman ini, tanpa pindah ke halaman Google */ }
 async function bacaHash(){                      // hasil kembali dari halaman Google
   const h=location.hash||''; let ok=false;
@@ -2697,10 +2818,10 @@ async function bukaAsli(){
     if(rr==='tanggal'||rr==='browser'){er.textContent=rr==='tanggal'?'Tanggal/jam perangkat tidak sesuai, atau masa berlaku kode habis. Hubungi admin.':'Browser tidak mendukung (buka lewat alamat https://).';$('pOk').disabled=false;return;}
   }
   else if(API()){
-    srv=await panggil({a:'buka',pin:inp.value,cid:cid()});
+    window.__sesi=null; srv=await panggil({a:'buka',pin:inp.value,cid:cid()});
     if(srv&&srv.galat&&!srv.err&&window.PIN_PUB){                       // jalur langsung diblokir → coba lewat iframe tersembunyi
-      const b=await lewatBingkai(inp.value);
-      if(b&&!b.galat){ if(b.ok){ if(await verifSg(b.t)){srv={ok:true,via:'bingkai'};benar=true;tok=null;} else srv={ok:false,pesan:'Balasan server tidak valid.'}; } else srv=b; }
+      const b=await lewatBingkai({m:'buka',pin:inp.value});
+      if(b&&!b.galat){ if(b.ok){ if(await verifSg(b.t)){const pt=b.t.split('.');window.__sesi={ver:pt[0],exp:Number(pt[1])};srv={ok:true,via:'bingkai'};benar=true;tok=null;} else srv={ok:false,pesan:'Balasan server tidak valid.'}; } else srv=b; }
       else srv.rinci=(srv.rinci||'')+' | '+(b&&b.rinci||'');
     }
     if(!benar){ benar=!!(srv&&srv.ok&&srv.via!=='bingkai'); if(benar) tok=srv; }
@@ -2715,7 +2836,7 @@ async function bukaAsli(){
     return;
   }
   if(benar){
-    pesanKunci=''; gagal.reset(); await animSukses(); terkunci=false; document.body.classList.remove('pinlock'); tutup(); mulaiTimer(); return;
+    pesanKunci=''; gagal.reset(); { const ss=tok||window.__sesi; sisaMulai(ss&&String(ss.ver).charAt(0)==='u'?ss.exp:0); } await animSukses(); terkunci=false; document.body.classList.remove('pinlock'); tutup(); mulaiTimer(); return;
   }
   const g=gagal.get(); g.n=(g.n||0)+1;
   if(g.n>=5){ g.until=Date.now()+Math.min(900,15*Math.pow(2,g.n-5))*1000; }
@@ -2766,6 +2887,7 @@ function papan(){
   inp.addEventListener('focus',sync); inp.addEventListener('blur',sync);
   new MutationObserver(sync).observe(inp,{attributes:true,attributeFilter:['disabled']});
   setTimeout(()=>pb.classList.add('siap'),1500);
+  if(API()&&QRIS()){const w=tombolBeli();ok.parentNode.insertAdjacentElement('afterend',w);$('pBeli').addEventListener('click',viewBeli);const pl=$('pLanjut');if(pl)pl.addEventListener('click',()=>{const o=pesanOrder();if(o)o.bukti?viewTunggu(o):viewBayar(o);});}
   otp={pb,inp,row,sync,N}; sync();
 }
 async function buka(){

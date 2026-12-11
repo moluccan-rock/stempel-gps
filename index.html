@@ -2918,7 +2918,7 @@ function papan(){
   const ic=pb.querySelector('.pico');
   if(ic){const w=document.createElement('div');w.className='picon';ic.classList.add('kunci');ic.removeAttribute('width');ic.removeAttribute('height');ic.replaceWith(w);w.appendChild(ic);w.insertAdjacentHTML('beforeend',IKCEK);}
   const h=$('pinJudul'); if(h) h.innerHTML='Buka <span class="acc">Suanggi Geotag</span>';
-  const p=h&&h.nextElementSibling; if(p&&p.textContent==='Masukkan PIN untuk membuka.') p.textContent=API()?'Masukkan '+N+' angka PIN. Diperiksa otomatis setelah terisi.':'Masukkan PIN Anda, lalu tekan Buka.';
+  const p=h&&h.nextElementSibling; if(p&&p.textContent==='Masukkan PIN untuk membuka.') p.textContent=API()?'Masukkan '+N+' angka PIN. Dicek otomatis setelah terisi. Jangan Ngeyeeel..!!':'Masukkan PIN Anda, lalu tekan Buka.';
   const row=document.createElement('div'); row.className='otp';
   const obs=document.createElement('div'); obs.className='obs';
   for(let i=0;i<N;i++){const b=document.createElement('span');b.className='ob';b.setAttribute('aria-hidden','true');obs.appendChild(b);}

@@ -2709,7 +2709,7 @@ const pesanOrder=()=>{try{return JSON.parse(ls.get('sg_order')||'null');}catch(e
 function tombolBeli(){
   const wrap=document.createElement('div');wrap.className='beli';
   const o=pesanOrder(), ada=o&&Date.now()-o.t<48*3600*1000&&!o.selesai;
-  wrap.innerHTML='<button type="button" class="tautan" id="pBeli">Belum punya kode? Beli akses 7 hari ('+rupiah(window.HARGA_AKSES||25000)+')</button>'+(ada?'<button type="button" class="tautan" id="pLanjut">Lanjutkan pesanan '+rupiah(o.tot)+'</button>':'');
+  wrap.innerHTML='<button type="button" class="tautan" id="pBeli">Belum punya kode? Traktir ngopi klik di sini</button>'+(ada?'<button type="button" class="tautan" id="pLanjut">Lanjutkan pesanan '+rupiah(o.tot)+'</button>':'');
   return wrap;
 }
 function viewBeli(){

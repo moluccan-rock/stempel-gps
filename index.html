@@ -342,6 +342,9 @@ window.BATAS_PERANGKAT='hp';/*BATAS*/
  #pinLock .beli{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:10px}
  #pinLock .tautan{background:none;border:0;color:var(--c);font:600 .8125rem system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:34px;padding:4px 8px;display:inline-block;text-align:center}
  #pinLock .bin{margin:6px 0 0;min-height:46px;border-radius:12px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);color:#fff;padding:0 14px;font-size:16px}
+ #pinLock a.tgbtn{display:flex;align-items:center;justify-content:center;text-decoration:none;color:#fff;margin-top:8px;border-color:rgba(56,189,248,.55);background:linear-gradient(90deg,rgba(14,116,144,.55),rgba(3,105,161,.55))}
+ #pinLock .tgs{font-size:.78rem;color:var(--muted);margin:6px 0 2px;min-height:1.2em}
+ #pinLock .tgs.ok{color:#4ade80}
  #pinLock .qrb{background:#fff;border-radius:14px;padding:6px;width:min(236px,70vw);margin:6px auto 0;color:#334}
  #pinLock .qrb svg{display:block;width:100%;height:auto}
  #pinLock .qrn{font-size:1.5rem;font-weight:800;margin-top:10px;color:#fff;letter-spacing:.01em}
@@ -2700,18 +2703,43 @@ function qrisDinamis(statik,nominal){                  // ubah QRIS statis → d
 }
 let qrLib=null;
 function muatQr(){return qrLib||(qrLib=new Promise((res,rej)=>{if(window.qrcode)return res();const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';s.onload=()=>res();s.onerror=()=>{qrLib=null;rej(new Error('qr'));};document.head.appendChild(s);}));}
-function kartu(html){tampil(html);const pb=box.querySelector('.pbox');pb.insertAdjacentHTML('afterbegin','<i class="pc1"></i><i class="pc2"></i>');return pb;}
+function kartu(html){beliAktif=true;clearTimeout(latarT);tampil(html);const pb=box.querySelector('.pbox');pb.insertAdjacentHTML('afterbegin','<i class="pc1"></i><i class="pc2"></i>');return pb;}
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let pollT=0, cdT=0;
-function henti(){clearTimeout(pollT);clearInterval(cdT);}
+function henti(){clearTimeout(pollT);clearInterval(cdT);clearTimeout(latarT);}
 function kecilkan(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{try{const sk=Math.min(1,1000/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*sk));c.height=Math.max(1,Math.round(im.height*sk));c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.72).split(',')[1]);}catch(e){rej(e);}};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('gambar'));};im.src=u;});}
 const pesanOrder=()=>{try{return JSON.parse(ls.get('sg_order')||'null');}catch(e){return null;}};
+function jenisPesanan(){                                // none | lanjut (masih berjalan) | bayar (kedaluwarsa → bayar lagi)
+  const o=pesanOrder(),now=Date.now(); if(!o||o.tolak) return {j:'none'};
+  if(o.selesai) return (o.exp&&o.exp>now)?{j:'none',o:o}:{j:'bayar',o:o};   // sudah bayar & aktif: tidak ada tombol lanjut
+  if(now-o.t>48*3600*1000) return {j:'none'};
+  if(o.bukti) return {j:'lanjut',o:o};                                      // bukti terkirim, menunggu admin
+  return (now-o.t<30*60000)?{j:'lanjut',o:o}:{j:'bayar',o:o};              // belum bukti: lanjut selama 30 menit, lewat itu → bayar lagi
+}
 function tombolBeli(){
   const wrap=document.createElement('div');wrap.className='beli';
-  const o=pesanOrder(), ada=o&&Date.now()-o.t<48*3600*1000&&!o.selesai;
-  wrap.innerHTML='<button type="button" class="tautan" id="pBeli">Belum punya kode? Traktir ngopi klik di sini</button>'+(ada?'<button type="button" class="tautan" id="pLanjut">Lanjutkan pesanan '+rupiah(o.tot)+'</button>':'');
+  const k=jenisPesanan(), o=k.o;
+  wrap.innerHTML='<button type="button" class="tautan" id="pBeli">Belum punya kode? Traktir ngopi klik di sini</button>'+
+    (k.j==='lanjut'?'<button type="button" class="tautan" id="pLanjut">Lanjutkan pesanan '+rupiah(o.tot)+'</button>':'')+
+    (k.j==='bayar'?'<button type="button" class="tautan" id="pBayar">Lanjut bayar (waktu/masa aktif habis)</button>':'');
   return wrap;
 }
+let latarT=0, beliAktif=false;
+function cekLatar(){                                    // gerbang terbuka + ada pesanan menunggu → cek otomatis; kode langsung tampil begitu disetujui
+  clearTimeout(latarT);
+  const o=pesanOrder(); if(!o||!o.bukti||o.selesai||o.tolak||Date.now()-o.t>48*3600*1000) return;
+  const hidup=()=>otp&&document.body.contains(otp.pb)&&!beliAktif;
+  const loop=async()=>{
+    if(!hidup()) return;
+    const r=await lewatBingkai({m:'status',id:o.id});
+    if(!hidup()) return;
+    if(r&&r.ok&&r.st==='ok'&&r.kode){ ls.set('sg_order',JSON.stringify({id:o.id,tot:o.tot,t:o.t,bukti:1,selesai:1,exp:r.exp})); viewKode(r); return; }
+    if(r&&r.ok&&(r.st==='tolak'||r.st==='hilang')){ ls.set('sg_order',JSON.stringify({id:o.id,tot:o.tot,t:o.t,bukti:1,tolak:1})); const pl=$('pLanjut'); if(pl)pl.remove(); return; }
+    latarT=setTimeout(loop,8000);
+  };
+  loop();
+}
+const tombolTg=o=>window.BOT_USER?'<a class="pbtn tgbtn" id="bBot" href="https://t.me/'+esc(window.BOT_USER)+'?start='+esc(o.id)+'" target="_blank" rel="noopener"><span class="plbl">📲 Hubungkan Telegram (tekan Start)</span></a><div class="tgs" id="tgStat">Agar kode juga dikirim ke Telegram Anda, tekan tombol di atas lalu Start di bot.</div>':'';
 function viewBeli(){
   henti();
   const pb=kartu('<h2>Beli akses <span class="acc">7 hari</span></h2><p>'+rupiah(window.HARGA_AKSES||25000)+' per minggu. Bayar lewat QRIS, kirim bukti bayar, lalu kode akses muncul otomatis setelah admin menyetujui.</p>'+
@@ -2737,7 +2765,7 @@ async function viewBayar(o){
     '<div class="qrb" id="qrBox"><span class="muted">Membuat QR…</span></div>'+
     '<div class="qrn">'+esc(rupiah(o.tot))+'</div><div class="qrs" id="qrSisa"></div>'+
     '<div class="perr" id="bErr" role="alert"></div>'+
-    '<input type="file" id="bFoto" accept="image/*" hidden>'+
+    tombolTg(o)+'<input type="file" id="bFoto" accept="image/*" hidden>'+
     '<button type="button" class="pbtn" id="bKirim"><span class="plbl">Kirim bukti bayar</span></button>'+
     '<button type="button" class="tautan" id="bBatal">Kembali</button>');
   pb.style.animation='none';
@@ -2762,7 +2790,7 @@ async function viewBayar(o){
 }
 function viewTunggu(o){
   henti();
-  const bot=window.BOT_USER?'<a class="tautan" id="bBot" href="https://t.me/'+esc(window.BOT_USER)+'?start='+esc(o.id)+'" target="_blank" rel="noopener">Terima kode juga di Telegram</a>':'';
+  const bot=tombolTg(o);
   const pb=kartu('<h2>Menunggu <span class="acc">persetujuan</span></h2><p>Bukti bayar '+esc(rupiah(o.tot))+' sudah dikirim ke admin. Kode akses akan muncul di sini otomatis. Halaman ini boleh dibiarkan terbuka.</p>'+
     '<div class="spin" aria-hidden="true"></div><div class="perr" id="bErr" role="alert"></div>'+bot+
     '<button type="button" class="tautan" id="bBatal">Kembali ke layar kode</button>');
@@ -2771,8 +2799,9 @@ function viewTunggu(o){
   const cek=async()=>{
     if(!$('bBatal')){henti();return;}
     const r=await lewatBingkai({m:'status',id:o.id});
-    if(r&&r.ok&&r.st==='ok'&&r.kode){ henti(); ls.set('sg_order',JSON.stringify({id:o.id,tot:o.tot,t:o.t,selesai:1})); viewKode(r); return; }
-    if(r&&r.ok&&r.st==='tolak'){ henti(); ls.set('sg_order',JSON.stringify({id:o.id,tot:o.tot,t:o.t,selesai:1})); $('bErr').textContent='Bukti bayar ditolak admin. Hubungi admin atau buat pesanan baru.'; const sp=box.querySelector('.spin'); if(sp)sp.remove(); return; }
+    if(r&&r.ok&&r.tg){const e=$('tgStat');if(e){e.textContent='✅ Telegram terhubung — kode juga akan dikirim ke sana.';e.className='tgs ok';}}
+    if(r&&r.ok&&r.st==='ok'&&r.kode){ henti(); ls.set('sg_order',JSON.stringify({id:o.id,tot:o.tot,t:o.t,bukti:1,selesai:1,exp:r.exp})); viewKode(r); return; }
+    if(r&&r.ok&&r.st==='tolak'){ henti(); ls.set('sg_order',JSON.stringify({id:o.id,tot:o.tot,t:o.t,bukti:1,tolak:1})); $('bErr').textContent='Bukti bayar ditolak admin. Hubungi admin atau buat pesanan baru.'; const sp=box.querySelector('.spin'); if(sp)sp.remove(); return; }
     if(r&&r.ok&&r.st==='hilang'){ henti(); ls.del('sg_order'); $('bErr').textContent='Pesanan tidak ditemukan. Buat pesanan baru.'; return; }
     pollT=setTimeout(cek,6000);
   };
@@ -2781,7 +2810,7 @@ function viewTunggu(o){
 function viewKode(r){
   const pb=kartu('<h2><span class="acc">Disetujui</span></h2><p>Kode akses Anda (berlaku '+(r.hari||7)+' hari):</p><div class="kodeb">'+esc(r.kode)+'</div><p>Membuka aplikasi…</p>');
   pb.style.animation='none';
-  setTimeout(()=>{terkunci=false;kunci();setTimeout(()=>{const i=$('pIn');if(i&&!i.disabled){i.value=r.kode;buka();}},350);},1600);
+  setTimeout(()=>{terkunci=false;kunci();setTimeout(()=>{const i=$('pIn');if(i&&!i.disabled){i.value=r.kode;buka();}},350);},3000);
 }
 function sisaMulai(exp){
   clearInterval(sisaT); const el=$('sisaAkses'); if(!el||!exp){if(el)el.style.display='none';return;}
@@ -2850,7 +2879,7 @@ function kunci(){
    '<input id="pIn" class="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" aria-label="PIN" placeholder="••••">'+
    '<div class="perr" id="pErr" role="alert"></div><div class="pact"><button type="button" id="pOk">Buka</button></div>'+
    '<div class="pact" id="pGWrap" style="display:none"><button type="button" class="sec" id="pGoogle">.</button></div>'+
-   '<p style="margin-top:14px;font-size:.75rem" data-gerbang="v6">'+(RANTAI()?'Kode berganti tiap hari pukul 05.00. Minta kode terbaru kepada admin.':API()?'PIN berganti otomatis. Jang Paksa hihihihi.':TETAP()?'Lupa PIN? Pemilik aplikasi dapat mengganti baris PIN_TETAP di index.html.':'Lupa PIN? Hapus data situs browser ini untuk mengatur ulang.')+'</p>');
+   '<p style="margin-top:14px;font-size:.75rem" data-gerbang="v6">'+(RANTAI()?'Kode berganti tiap hari pukul 05.00. Minta kode terbaru kepada admin.':API()?'PIN berganti otomatis. Jang Paksa hihihi.':TETAP()?'Lupa PIN? Pemilik aplikasi dapat mengganti baris PIN_TETAP di index.html.':'Lupa PIN? Hapus data situs browser ini untuk mengatur ulang.')+'</p>');
   $('pIn').addEventListener('input',angka);
   $('pIn').addEventListener('keydown',e=>{if(e.key==='Enter')buka();});
   $('pOk').addEventListener('click',buka);
@@ -2950,8 +2979,8 @@ function papan(){
   inp.addEventListener('focus',sync); inp.addEventListener('blur',sync);
   new MutationObserver(sync).observe(inp,{attributes:true,attributeFilter:['disabled']});
   setTimeout(()=>pb.classList.add('siap'),1500);
-  if(API()&&QRIS()){const w=tombolBeli();ok.parentNode.insertAdjacentElement('afterend',w);$('pBeli').addEventListener('click',viewBeli);const pl=$('pLanjut');if(pl)pl.addEventListener('click',()=>{const o=pesanOrder();if(o)o.bukti?viewTunggu(o):viewBayar(o);});}
-  otp={pb,inp,row,sync,N}; sync();
+  if(API()&&QRIS()){const w=tombolBeli();ok.parentNode.insertAdjacentElement('afterend',w);$('pBeli').addEventListener('click',viewBeli);const pl=$('pLanjut');if(pl)pl.addEventListener('click',()=>{const o=pesanOrder();if(o)o.bukti?viewTunggu(o):viewBayar(o);});const pb2=$('pBayar');if(pb2)pb2.addEventListener('click',viewBeli);}
+  otp={pb,inp,row,sync,N}; sync(); beliAktif=false; if(API()&&QRIS()) cekLatar();
 }
 async function buka(){
   const o=otp, inp=$('pIn');

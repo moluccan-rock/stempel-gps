@@ -596,6 +596,10 @@ try{if(window.PIN_RANTAI||window.PIN_API||window.PIN_TETAP||localStorage.getItem
   </div>
  </div>
  <p class="hint" style="margin-top:8px">Urutan proses saat klik <b>"Buat geotag"</b>: (1) foto di-resize ke lebar target di atas (bisa perbesar/perkecil), (2) stempel geotag digambar, (3) ukuran file diproses sesuai mode: <b>batas atas</b> (kompresi kualitas+dimensi sampai di bawah target) / <b>Naikkan ke ≈ target</b> (kualitas &amp; dimensi dinaikkan utk mendekati target bila foto asli lebih kecil — mis. 130 KB → ≈ 750 KB) / <b>Tanpa batas</b> (kualitas penuh).</p>
+ <label class="chk" style="margin-top:8px">
+  <input type="checkbox" id="autoLok" checked>
+  <span><b>📍 Baca lokasi perangkat saat "Buat geotag"</b> — nama kota, provinsi, dan alamat detail diisi otomatis (bahasa Indonesia) dari tempat perangkat ini dipakai. Tidak dipakai bila Anda sudah mengisi/mencari lokasi sendiri atau foto sudah berisi GPS.</span>
+ </label>
  <div class="actions" style="margin-top:8px">
   <button type="button" id="btnBuat" onclick="buatGeotag()">
    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
@@ -909,10 +913,27 @@ $('foto').onchange=async e=>{
   exifNote=' ('+catatan.join('; ')+')';
   render();
   // Bug #20: auto reverse-geocode supaya alamat terisi lengkap & cocok metadata
-  if(info&&info.lat!==undefined) setTimeout(()=>cariAlamat(),300);
+  if(info&&info.lat!==undefined){ manual=true; setTimeout(()=>cariAlamat(),300); }
 };
 
-function lokasiSaya(){
+let manual=false;   // true = pengguna mengisi/mencari lokasi sendiri → jangan ditimpa lokasi perangkat
+['lat','lng','nama','alamat'].forEach(id=>{const e=document.getElementById(id);if(e)e.addEventListener('input',ev=>{if(ev.isTrusted)manual=true;});});
+function posisiPerangkat(){return new Promise((ok,gagal)=>{ if(!navigator.geolocation){gagal(new Error('Browser tidak mendukung lokasi'));return;}
+  navigator.geolocation.getCurrentPosition(ok,e=>gagal(new Error(e&&e.code===1?'izin lokasi ditolak':'lokasi tidak tersedia')),{enableHighAccuracy:true,timeout:12000,maximumAge:20000}); });}
+async function lokasiOtomatis(){
+  try{
+    setStatus('📍 Membaca lokasi perangkat...');
+    const p=await posisiPerangkat();
+    $('lat').value=p.coords.latitude.toFixed(6); $('lng').value=p.coords.longitude.toFixed(6);
+    if(p.coords.altitude!=null&&isFinite(p.coords.altitude)) $('alt').value=p.coords.altitude.toFixed(1);
+    exifNote=' (koordinat dari GPS perangkat)';
+    await cariAlamat();                         // isi nama kota/provinsi + alamat detail (bahasa Indonesia)
+    const ak=Math.round(p.coords.accuracy||0);
+    if(ak>1500) setStatus('⚠️ Lokasi perangkat kurang akurat (± '+ak+' m, biasanya laptop tanpa GPS). Cek alamat, atau matikan opsi lokasi otomatis lalu isi manual.');
+    return true;
+  }catch(e){ setStatus('⚠️ Tidak bisa membaca lokasi perangkat ('+e.message+'). Memakai lokasi yang sudah terisi di form.'); return false; }
+}
+function lokasiSaya(){ manual=false;
   if(!navigator.geolocation){ setStatus('⚠️ Browser ini tidak mendukung GPS.'); return; }
   setStatus('⏳ Melacak GPS perangkat...');
   navigator.geolocation.getCurrentPosition(p=>{
@@ -1007,7 +1028,7 @@ function pilihTerbaik(daftar,u,kotak,syarat){
   });
   return best;
 }
-async function cariKoordinat(){
+async function cariKoordinat(){ manual=true;
   const btn=$('btnCari'); btn.disabled=true;
   const btnR=$('btnReverse'); if(btnR) btnR.disabled=true;
   const btnA=$('btnAcak'); if(btnA) btnA.disabled=true;
@@ -1097,7 +1118,7 @@ function offsetAcak(lat,lng,minM,maxM){
   return {lat:nLat, lng:nLng};
 }
 
-async function cariLokasiAcak(){
+async function cariLokasiAcak(){ manual=true;
   const k=ambilKoordinat();
   if(k.err){ alert(k.err); return; }
   const btn=$('btnAcak'); if(btn) btn.disabled=true;
@@ -1231,7 +1252,24 @@ function samaNama(a,b){
 // Bug #20: Format alamat dari objek address Nominatim ke format Indonesia
 // Title = "Kota, Provinsi, Indonesia"
 // Alamat = "Jalan, Lorong/RT, Kelurahan, Kecamatan, Kota/Kabupaten"
-function formatAlamat(addr, displayName){
+const PROV_ID={'special region of yogyakarta':'Daerah Istimewa Yogyakarta','yogyakarta special region':'Daerah Istimewa Yogyakarta','special capital region of jakarta':'DKI Jakarta','jakarta capital region':'DKI Jakarta','jakarta':'DKI Jakarta','west java':'Jawa Barat','central java':'Jawa Tengah','east java':'Jawa Timur','north sumatra':'Sumatera Utara','west sumatra':'Sumatera Barat','south sumatra':'Sumatera Selatan','north sulawesi':'Sulawesi Utara','central sulawesi':'Sulawesi Tengah','south sulawesi':'Sulawesi Selatan','southeast sulawesi':'Sulawesi Tenggara','west sulawesi':'Sulawesi Barat','west kalimantan':'Kalimantan Barat','central kalimantan':'Kalimantan Tengah','south kalimantan':'Kalimantan Selatan','east kalimantan':'Kalimantan Timur','north kalimantan':'Kalimantan Utara','west nusa tenggara':'Nusa Tenggara Barat','east nusa tenggara':'Nusa Tenggara Timur','north maluku':'Maluku Utara','west papua':'Papua Barat','southwest papua':'Papua Barat Daya','south west papua':'Papua Barat Daya','central papua':'Papua Tengah','highland papua':'Papua Pegunungan','mountain papua':'Papua Pegunungan','south papua':'Papua Selatan','bangka belitung islands':'Kepulauan Bangka Belitung','bangka-belitung islands':'Kepulauan Bangka Belitung','riau islands':'Kepulauan Riau','bengkulu province':'Bengkulu','lampung province':'Lampung','bali province':'Bali','indonesia':'Indonesia'};
+function idnBagian(p){                       // paksa satu bagian alamat ke bahasa Indonesia
+  p=String(p||'').trim(); if(!p) return p;
+  const k=p.toLowerCase(); if(PROV_ID[k]) return PROV_ID[k];
+  let m;
+  if((m=p.match(/^(.+?)\s+City$/i))) return 'Kota '+m[1];
+  if((m=p.match(/^(.+?)\s+Regency$/i))) return 'Kabupaten '+m[1];
+  if((m=p.match(/^(.+?)\s+(?:Sub-?district|District)$/i))) return m[1];
+  if((m=p.match(/^(.+?)\s+Province$/i))) return PROV_ID[m[1].toLowerCase()]||m[1];
+  if((m=p.match(/^Toll Road\s*(.*)$/i))) return ('Jalan Tol '+m[1]).trim();
+  if((m=p.match(/^(.+?)\s+(?:Street|St\.?|Road|Rd\.?|Avenue|Ave\.?|Lane|Alley|Boulevard)(\s+\d+\w*)?$/i))) return 'Jalan '+m[1]+(m[2]||'');
+  if((m=p.match(/^(.+?)\s+Island$/i))) return 'Pulau '+m[1];
+  p=p.replace(/^Jl\.?\s+/i,'Jalan ').replace(/^Gg\.?\s+/i,'Gang ');
+  return p;
+}
+const idnTeks=t=>String(t||'').split(',').map(idnBagian).filter(Boolean).join(', ');
+function formatAlamat(addr, displayName){ const h=formatAlamatAsli(addr,displayName); return {title:idnTeks(h.title).replace(/(^|, )(Indonesia)(?:, Indonesia)+$/,'$1$2'), alamat:idnTeks(h.alamat)}; }
+function formatAlamatAsli(addr, displayName){
   if(!addr){
     // Fallback: parse display_name jika tidak ada structured address
     if(!displayName) return {title:'', alamat:''};
@@ -1982,6 +2020,7 @@ async function buatGeotag(){
   if(!img){ setStatus('⚠️ Pilih foto dulu sebelum buat geotag.'); return; }
   const b=$('btnBuat'); if(b) b.disabled=true;
   try{
+    const al=$('autoLok'); if(al&&al.checked&&!manual) await lokasiOtomatis();
     setStatus('⏳ Membuat geotag dari form saat ini...');
     await render();                 // render ulang -> lastMeta = snapshot nilai form sekarang
     if(!lastMeta) return;            // render gagal (mis. koordinat invalid)
@@ -3476,6 +3515,7 @@ resize();start();
  box.addEventListener('click',function(e){if(e.target===box)tutup();});
  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&box.classList.contains('show'))tutup();});
 })();
+try{const al=document.getElementById('autoLok');if(al){const v=localStorage.getItem('sg_autolok');if(v==='0')al.checked=false;al.addEventListener('change',()=>{try{localStorage.setItem('sg_autolok',al.checked?'1':'0');}catch(e){}});}}catch(e){}
 </script>
 </body>
 </html>

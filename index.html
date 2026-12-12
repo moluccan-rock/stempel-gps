@@ -343,6 +343,9 @@ window.BATAS_PERANGKAT='hp';/*BATAS*/
  #pinLock .tautan{background:none;border:0;color:var(--c);font:600 .8125rem system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:34px;padding:4px 8px;display:inline-block;text-align:center}
  #pinLock .bin{margin:6px 0 0;min-height:46px;border-radius:12px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);color:#fff;padding:0 14px;font-size:16px}
  #pinLock a.tgbtn{display:flex;align-items:center;justify-content:center;text-decoration:none;color:#fff;margin-top:8px;border-color:rgba(56,189,248,.55);background:linear-gradient(90deg,rgba(14,116,144,.55),rgba(3,105,161,.55))}
+ #pinLock .qrl{font-size:.8125rem;font-weight:700;color:var(--muted);margin:10px 0 2px}
+ #pinLock .qrtg{width:min(150px,50vw);margin-top:4px}
+ #pinLock .pbox{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain}
  #pinLock .tgs{font-size:.78rem;color:var(--muted);margin:6px 0 2px;min-height:1.2em}
  #pinLock .tgs.ok{color:#4ade80}
  #pinLock .qrb{background:#fff;border-radius:14px;padding:6px;width:min(236px,70vw);margin:6px auto 0;color:#334}
@@ -2739,7 +2742,9 @@ function cekLatar(){                                    // gerbang terbuka + ada
   };
   loop();
 }
-const tombolTg=o=>window.BOT_USER?'<a class="pbtn tgbtn" id="bBot" href="https://t.me/'+esc(window.BOT_USER)+'?start='+esc(o.id)+'" target="_blank" rel="noopener"><span class="plbl">📲 Hubungkan Telegram (tekan Start)</span></a><div class="tgs" id="tgStat">Agar kode juga dikirim ke Telegram Anda, tekan tombol di atas lalu Start di bot.</div>':'';
+const tautanTg=o=>'https://t.me/'+window.BOT_USER+'?start='+o.id;
+const tombolTg=o=>window.BOT_USER?'<div class="qrl">2 · Telegram (opsional, kode juga masuk Telegram)</div><div class="qrb qrtg" id="qrTg"><span class="muted">QR…</span></div><div class="tgs" id="tgStat">Scan QR ini dari HP (atau tekan tombol di bawah), lalu tekan Start di bot.</div><a class="pbtn tgbtn" id="bBot" href="'+esc(tautanTg(o))+'" target="_blank" rel="noopener"><span class="plbl">📲 Buka bot Telegram (tekan Start)</span></a>':'';
+async function isiQrTg(o){ if(!window.BOT_USER)return; try{await muatQr();const q=qrcode(0,'M');q.addData(tautanTg(o));q.make();const e=$('qrTg');if(e)e.innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true});}catch(e){const b=$('qrTg');if(b)b.textContent='';} }
 function viewBeli(){
   henti();
   const pb=kartu('<h2>Beli akses <span class="acc">7 hari</span></h2><p>'+rupiah(window.HARGA_AKSES||25000)+' per minggu. Bayar lewat QRIS, kirim bukti bayar, lalu kode akses muncul otomatis setelah admin menyetujui.</p>'+
@@ -2762,7 +2767,7 @@ function viewBeli(){
 async function viewBayar(o){
   henti();
   const pb=kartu('<h2>Bayar <span class="acc">'+rupiah(o.tot)+'</span></h2><p>Scan QRIS, bayar <b>tepat sesuai nominal</b> (termasuk 3 angka terakhir), lalu kirim bukti bayarnya.</p>'+
-    '<div class="qrb" id="qrBox"><span class="muted">Membuat QR…</span></div>'+
+    '<div class="qrl">1 · Scan QRIS, lalu bayar</div><div class="qrb" id="qrBox"><span class="muted">Membuat QR…</span></div>'+
     '<div class="qrn">'+esc(rupiah(o.tot))+'</div><div class="qrs" id="qrSisa"></div>'+
     '<div class="perr" id="bErr" role="alert"></div>'+
     tombolTg(o)+'<input type="file" id="bFoto" accept="image/*" hidden>'+
@@ -2775,6 +2780,7 @@ async function viewBayar(o){
   tik();cdT=setInterval(tik,1000);
   try{await muatQr();const q=qrcode(0,'M');q.addData(qrisDinamis(QRIS(),o.tot));q.make();const e=$('qrBox');if(e)e.innerHTML=q.createSvgTag({cellSize:6,margin:3,scalable:true});}
   catch(e){const b=$('qrBox');if(b)b.textContent='QR gagal dimuat. Periksa internet lalu buka ulang.';}
+  isiQrTg(o);
   $('bKirim').addEventListener('click',()=>$('bFoto').click());
   $('bFoto').addEventListener('change',async ev=>{
     const f=ev.target.files&&ev.target.files[0]; if(!f)return;
@@ -2796,6 +2802,7 @@ function viewTunggu(o){
     '<button type="button" class="tautan" id="bBatal">Kembali ke layar kode</button>');
   pb.style.animation='none';
   $('bBatal').addEventListener('click',()=>{henti();terkunci=false;kunci();});
+  isiQrTg(o);
   const cek=async()=>{
     if(!$('bBatal')){henti();return;}
     const r=await lewatBingkai({m:'status',id:o.id});

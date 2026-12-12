@@ -344,6 +344,11 @@ window.BATAS_PERANGKAT='hp';/*BATAS*/
  #pinLock .bin{margin:6px 0 0;min-height:46px;border-radius:12px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);color:#fff;padding:0 14px;font-size:16px}
  #pinLock a.tgbtn{display:flex;align-items:center;justify-content:center;text-decoration:none;color:#fff;margin-top:8px;border-color:rgba(56,189,248,.55);background:linear-gradient(90deg,rgba(14,116,144,.55),rgba(3,105,161,.55))}
  #pinLock .qrl{font-size:.8125rem;font-weight:700;color:var(--muted);margin:10px 0 2px}
+ #pinLock .pakets{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+ #pinLock .paket{display:flex;flex-direction:column;gap:2px;align-items:center;padding:12px 6px;border-radius:12px;border:1.5px solid rgba(255,255,255,.22);background:rgba(255,255,255,.05);color:#eaf2ff;cursor:pointer;font:inherit}
+ #pinLock .paket b{font-size:.95rem}#pinLock .paket span{font-size:1.25rem;font-weight:800}#pinLock .paket i{font-style:normal;opacity:.6;font-size:.9em}#pinLock .paket small{font-size:.72rem;color:var(--muted)}
+ #pinLock .paket{background-image:none!important;box-shadow:none}
+ #pinLock .paket.on{border-color:#2fd6b0;background:rgba(47,214,176,.14);box-shadow:0 0 0 2px rgba(47,214,176,.25)}
  #pinLock .pbox.lebar{max-width:640px}
  #pinLock .dua{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start;margin:4px 0 2px}
  #pinLock .dua.satu{grid-template-columns:1fr}
@@ -425,7 +430,7 @@ window.PIN_API="https://script.google.com/macros/s/AKfycbzns9_3gHPNQAC3JJWcv9NXp
 window.PIN_PUB={"kty":"RSA","n":"6xVN13X0gqogGxr_RrGRRxSN7cRFSIDCJ8y6u7gCZTdBLtVdi50GPd7NJXOdjs5WKVbSOCgkVlnyyp8caX7n3ok-xUaJp9ey7QUPr13RnEGl7aSvCjPAkeyoAqlxyocTB5uW9cEnvqPxYp4CWHVrpkVkZ6AetBNPdDtZWgevu6IgEGFFou70RYILDFHbVH6Joernsbu2OrKw2z4J9eW3pNtF3WwKO7gjNZO8smYN5ciGBCzt-tHrZ-4T--a2-kqSDRL6vNVS7sx2EwACHWQozz49jaQk3FI2ITb43WoXcNsWsztHA-_lZb05IF19x1WDZg_6cHzcucWwhoheE_8xwQ","e":"AQAB","alg":"RS256","ext":true};
 /* PEMBAYARAN: QRIS statis (data publik), harga, dan username bot Telegram (tanpa @) untuk menerima kode. */
 window.QRIS_STATIK='00020101021126570011ID.DANA.WWW011893600915303661331802090366133180303UMI51440014ID.CO.QRIS.WWW0215ID10266298271670303UMI5204737253033605802ID5923e-Suanggi PKH, Komputer6005Ambon6105972316304C102';
-window.HARGA_AKSES=25000;
+window.PAKET={minggu:{nama:'1 minggu',harga:25000,hari:7},bulan:{nama:'1 bulan',harga:49000,hari:30}};
 window.BOT_USER='Suanggigeotag_bot';
 /* KODE HARIAN OFFLINE: tempel baris window.PIN_RANTAI=... dari email di sini (menggantikan null). Tanpa server, tanpa deploy. */
 window.PIN_RANTAI=null;
@@ -498,7 +503,7 @@ try{if(window.PIN_RANTAI||window.PIN_API||window.PIN_TETAP||localStorage.getItem
   <div><label for="lat">Latitude</label><input id="lat" value="-3.6934" inputmode="decimal"></div>
   <div><label for="lng">Longitude</label><input id="lng" value="128.1818" inputmode="decimal"></div>
   <div><label for="zoom">Zoom peta</label>
-   <select id="zoom"><option>13</option><option>14</option><option selected>15</option><option>16</option><option>17</option></select>
+   <select id="zoom"><option>13</option><option>14</option><option>15</option><option>16</option><option selected>17</option><option>18</option></select>
   </div>
   <div><label>Radius acak</label>
    <div id="radiusAcak" style="padding:.46rem .6rem;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.10);border-radius:6px;color:#cfd9e6;font-size:.82rem">100 – 200 m</div>
@@ -1322,7 +1327,8 @@ async function buatPeta(lat,lon,z,dw,dh){
   const fx=(xt-(tx-1))*TS, fy=(yt-(ty-1))*TS;
   const cw=Math.min(TS*(dw/dh),TS*2), ch=cw*dh/dw;
   const cl=(v,lo,hi)=>Math.min(Math.max(v,lo),hi);
-  return {ok:true,count:ok,off,sx:cl(fx-cw/2,0,off.width-cw),sy:cl(fy-ch/2,0,off.height-ch),cw,ch};
+  const sx=cl(fx-cw/2,0,off.width-cw), sy=cl(fy-ch/2,0,off.height-ch);
+  return {ok:true,count:ok,off,sx,sy,cw,ch,px:fx-sx,py:fy-sy};
 }
 
 function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);
@@ -1336,6 +1342,19 @@ function pin(c,cx,cy,r){
  c.closePath();c.fill();c.shadowColor='transparent';c.stroke();c.restore();
 }
 
+function pinTitik(c,cx,cy,r){
+ c.save();
+ c.fillStyle='rgba(0,0,0,.4)';c.beginPath();c.ellipse(cx,cy,r*.55,r*.2,0,0,7);c.fill();
+ const g=c.createLinearGradient(cx-r,cy-r*2.5,cx+r,cy-r*.5);g.addColorStop(0,'#FF6B5E');g.addColorStop(1,'#C62828');
+ c.fillStyle=g;c.strokeStyle='#fff';c.lineWidth=Math.max(1.5,r*.12);c.lineJoin='round';
+ c.beginPath();c.moveTo(cx,cy);
+ c.bezierCurveTo(cx-r*.35,cy-r*.8,cx-r,cy-r*1.35,cx-r,cy-r*1.75);
+ c.arc(cx,cy-r*1.75,r,Math.PI,0,false);
+ c.bezierCurveTo(cx+r,cy-r*1.35,cx+r*.35,cy-r*.8,cx,cy);
+ c.closePath();c.stroke();c.fill();
+ c.fillStyle='#fff';c.beginPath();c.arc(cx,cy-r*1.75,r*.38,0,7);c.fill();
+ c.restore();
+}
 function flag(c,x,y,w){const h=w*.68;
  c.fillStyle='#DD2C2C';c.fillRect(x,y,w,h/2);
  c.fillStyle='#fff';c.fillRect(x,y+h/2,w,h/2);
@@ -1409,7 +1428,7 @@ async function render(){
   // Bug #23: tinggi strip bertambah 1 baris jika note diisi
   const tot=f1*1.16+(f2+f3*(note?3:2))*1.36+pad*2;
   const stripH=Math.round(Math.min(Math.max(tot,W*.13),W*.20));
-  const y0=H-stripH, mapW=Math.round(stripH);
+  const y0=H-stripH, mapW=Math.round(stripH*1.4);
   const koord=`Lat ${k.lat.toFixed(6)}, Long ${k.lng.toFixed(6)}`;
   const hari=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][new Date(w.Y,w.M-1,w.D).getDay()];
   const waktu=`${hari}, ${two(w.D)}/${two(w.M)}/${w.Y} ${w.h%12||12}:${two(w.mi)} ${w.h>=12?'PM':'AM'} ${w.zona}`;
@@ -1425,7 +1444,12 @@ async function render(){
 
   if(stempel){
   // Bug #21: Gambar peta dengan perspektif 3D (trapesium)
-  if(peta.ok) draw3DMap(c, peta.off, peta.sx, peta.sy, peta.cw, peta.ch, 0, y0, mapW, stripH, 0.32);
+  if(peta.ok){
+    c.save(); c.imageSmoothingEnabled=true; c.imageSmoothingQuality='high';
+    c.drawImage(peta.off, peta.sx, peta.sy, peta.cw, peta.ch, 0, y0, mapW, stripH);
+    const vg=c.createLinearGradient(0,y0+stripH*.6,0,y0+stripH); vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,.28)');
+    c.fillStyle=vg; c.fillRect(0,y0,mapW,stripH); c.restore();
+  }
   else{ c.fillStyle='#455A64'; c.fillRect(0,y0,mapW,stripH); }
 
   c.font=`${f2*.95}px Arial`; c.textBaseline='middle';
@@ -1434,7 +1458,8 @@ async function render(){
   c.fillStyle='#fff'; c.fillText(sL,padX*.6,y0+stripH-f2*.85);
 
   // Pin: posisi di tengah bawah peta (utk efek 3D "berdiri" di atas permukaan)
-  pin(c, mapW/2, y0+stripH*.58, stripH*.16);
+  if(peta.ok) pinTitik(c, peta.px/peta.cw*mapW, y0+peta.py/peta.ch*stripH, stripH*.1);   // ujung pin tepat di koordinat
+  else pinTitik(c, mapW/2, y0+stripH*.55, stripH*.1);
 
   c.fillStyle='rgba(0,0,0,.78)'; c.fillRect(mapW,y0,W-mapW,stripH);
   const tx=mapW+padX, maxW=W-mapW-padX*2;
@@ -2767,20 +2792,25 @@ const tombolTg=o=>!window.BOT_USER?'':o.tg?'<div class="kol" id="tgBlok"><div cl
 async function isiQrTg(o){ if(!window.BOT_USER)return; try{await muatQr();const q=qrcode(0,'M');q.addData(tautanTg(o));q.make();const e=$('qrTg');if(e)e.innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true});}catch(e){const b=$('qrTg');if(b)b.textContent='';} }
 function viewBeli(){
   henti();
-  const pb=kartu('<h2>Beli akses <span class="acc">7 hari</span></h2><p>'+rupiah(window.HARGA_AKSES||25000)+' per minggu. Bayar lewat QRIS, kirim bukti bayar, lalu kode akses muncul otomatis setelah admin menyetujui.</p>'+
+  let paket='minggu';
+  const kar=Object.keys(window.PAKET).map(k=>{const p=window.PAKET[k],a=String(p.harga).replace(/\B(?=(\d{3})+(?!\d))/g,'.').slice(0,-3);return '<button type="button" class="paket'+(k===paket?' on':'')+'" data-p="'+k+'"><b>'+esc(p.nama)+'</b><span>Rp'+a+'<i>xxx</i></span><small>'+(k==='bulan'?'30 hari · lebih hemat':'7 hari')+'</small></button>';}).join('');
+  const pb=kartu('<h2>Pilih <span class="acc">paket akses</span></h2><p>Bayar lewat QRIS, kirim bukti bayar, lalu kode akses muncul otomatis setelah admin menyetujui. “xxx” = 3 angka unik untuk verifikasi.</p>'+
+    '<div class="pakets">'+kar+'</div>'+
     '<input id="bNama" class="bin" type="text" maxlength="40" placeholder="Nama Anda" autocomplete="name" aria-label="Nama">'+
     '<div class="perr" id="bErr" role="alert"></div>'+
     '<button type="button" class="pbtn" id="bLanjut"><span class="plbl">Buat kode pembayaran</span></button>'+
     '<button type="button" class="tautan" id="bBatal">Kembali</button>');
   pb.style.animation='none';
+  pb.querySelectorAll('.paket').forEach(b=>b.addEventListener('click',()=>{paket=b.dataset.p;pb.querySelectorAll('.paket').forEach(x=>x.classList.toggle('on',x===b));}));
   $('bBatal').addEventListener('click',()=>{henti();terkunci=false;kunci();});
   $('bLanjut').addEventListener('click',async()=>{
     const nama=$('bNama').value.trim(); if(nama.length<2){$('bErr').textContent='Isi nama Anda dulu.';return;}
     $('bLanjut').disabled=true;$('bLanjut').firstChild.textContent='Membuat…';$('bErr').textContent='';
-    const r=await lewatBingkai({m:'pesan',nama:nama});
+    const r=await lewatBingkai({m:'pesan',nama:nama,paket:paket});
     if(!r||r.galat||!r.ok){$('bErr').textContent=(r&&r.pesan)||'Tidak bisa menghubungi server. Coba lagi.';$('bLanjut').disabled=false;$('bLanjut').firstChild.textContent='Buat kode pembayaran';return;}
-    ls.set('sg_order',JSON.stringify({id:r.id,tot:r.tot,t:Date.now()}));
-    viewBayar({id:r.id,tot:r.tot,t:Date.now()});
+    const o={id:r.id,tot:r.tot,t:Date.now(),paket:r.paket||paket};
+    ls.set('sg_order',JSON.stringify(o));
+    viewBayar(o);
   });
   fokus('bNama');
 }
@@ -2816,7 +2846,7 @@ async function viewBayar(o){
 function viewTunggu(o){
   henti();
   const bot=tombolTg(o);
-  const pb=kartu('<h2>Menunggu <span class="acc">persetujuan</span></h2><p>Bukti bayar '+esc(rupiah(o.tot))+' sudah dikirim ke admin. Kode akses akan muncul di sini otomatis. Halaman ini boleh dibiarkan terbuka.</p>'+
+  const pb=kartu('<h2>Menunggu <span class="acc">persetujuan</span></h2><p>Bukti bayar '+esc(rupiah(o.tot))+(o.paket&&window.PAKET[o.paket]?' (paket '+window.PAKET[o.paket].nama+')':'')+' sudah dikirim ke admin. Kode akses akan muncul di sini otomatis. Halaman ini boleh dibiarkan terbuka.</p>'+
     '<div class="dua'+(o.tg||!window.BOT_USER?' satu':'')+'" id="duaKol"><div class="kol"><div class="spin" aria-hidden="true"></div><div class="perr" id="bErr" role="alert"></div></div>'+bot+'</div>'+
     '<button type="button" class="tautan" id="bBatal">Kembali ke layar kode</button>');
   pb.style.animation='none'; pb.classList.add('lebar');

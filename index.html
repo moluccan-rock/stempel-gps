@@ -2910,7 +2910,7 @@ function viewKode(r){
 function sisaMulai(exp){
   clearInterval(sisaT); const el=$('sisaAkses'); if(!el||!exp){if(el)el.style.display='none';return;}
   const p2=n=>String(n).padStart(2,'0');
-  const f=()=>{const ms=exp-Date.now(); if(ms<=0){clearInterval(sisaT);el.style.display='none';const tb=$('tgAkses');if(tb)tb.style.display='none';pesanKunci='Masa aktif kode berakhir. Beli akses baru atau masukkan kode lain.';tok=null;terkunci=false;kunci();return;}
+  const f=()=>{const ms=exp-Date.now(); if(ms<=0){clearInterval(sisaT);el.style.display='none';const tb=$('tgAkses');if(tb)tb.style.display='none';pesanKunci='Masa aktif kode berakhir. Beli akses baru atau masukkan kode lain.';tok=null;terkunci=false;try{ls.del('sg_kode');}catch(e){}kunci();return;}
     const d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5),m=Math.floor(ms%36e5/6e4),dt=Math.floor(ms%6e4/1e3);
     el.textContent='⏳ Sisa '+(d?d+' hari ':'')+p2(h)+':'+p2(m)+':'+p2(dt); el.style.display='';};
   f(); sisaT=setInterval(f,1000); tgAksesMulai(exp);
@@ -2964,7 +2964,7 @@ function cid(){let v=ls.get('sg_cid');if(!v){v=Array.from((window.crypto&&crypto
 async function cekSesi(){
   if(!API()||terkunci||!tok) return;
   const r=await panggil({a:'cek',tok:tok.tok,exp:tok.exp,ver:tok.ver});
-  if(r&&r.ok===false&&!r.galat){pesanKunci=r.pesan||'';tok=null;kunci();}
+  if(r&&r.ok===false&&!r.galat){pesanKunci=r.pesan||'';tok=null;try{ls.del('sg_kode');}catch(e){}kunci();}
 }
 function baca(){if(RANTAI())return {rantai:true,auto:5};if(API())return {api:true,auto:5};if(TETAP())return TETAP();try{return JSON.parse(ls.get(K)||'null');}catch(e){return null;}}
 async function buat(pin,auto){
@@ -2999,9 +2999,12 @@ function kunci(){
   $('pGoogle').addEventListener('click',masukGoogle);
   if(RANTAI()){siapkanRantai();$('pinJudul').nextElementSibling.textContent=pesanKunci||'Masukkan kode harian dari email admin.';}
   jedaCek(); fokus('pIn'); papan();
+  if(!autoMasuk){ autoMasuk=true; try{ const sv=JSON.parse(ls.get('sg_kode')||'null');
+    if(sv&&!sv.lo&&/^\d{6}$/.test(sv.k)&&sv.exp>Date.now()&&!pesanKunci){ const i=$('pIn'); i.value=sv.k; i.dispatchEvent(new Event('input')); setTimeout(buka,350); } else if(sv&&!(sv.exp>Date.now())) ls.del('sg_kode'); }catch(e){} }
+  try{ const sv=JSON.parse(ls.get('sg_kode')||'null'); if(sv&&/^\d{6}$/.test(sv.k)&&sv.exp>Date.now()&&$('pGWrap')){ const bt=document.createElement('button'); bt.type='button'; bt.className='sec'; bt.id='pSimpan'; bt.style.cssText='margin-top:8px;width:100%'; bt.textContent='🔑 Masuk dengan kode tersimpan'; $('pGWrap').parentNode.insertBefore(bt,$('pGWrap')); bt.onclick=()=>{ const i=$('pIn'); i.value=sv.k; i.dispatchEvent(new Event('input')); setTimeout(buka,200); }; } }catch(e){}
   if(pesanHash){$('pErr').textContent=pesanHash;pesanHash='';}
 }
-let tick=0;
+let tick=0, autoMasuk=false;
 function jedaCek(){
   clearInterval(tick); const g=gagal.get(), sisa=Math.ceil((g.until-Date.now())/1000);
   const ok=$('pOk'),inp=$('pIn'),er=$('pErr'); if(!ok) return;
@@ -3037,11 +3040,12 @@ async function bukaAsli(){
     if(!srv||srv.galat){er.textContent='Server PIN tidak bisa dijangkau. Periksa internet. Jika internet normal, admin perlu mengatur akses deployment Apps Script ke "Siapa saja" (Anyone).';er.title=(srv&&srv.rinci)||'';
       pinTerakhir=pinKetik;
       inp.focus();return;}
+    try{ls.del('sg_kode');}catch(e){}
     if(srv.jeda){gagal.set({n:5,until:Date.now()+srv.jeda*1000});jedaCek();} else {er.textContent=srv.pesan||'PIN salah.';inp.focus();}
     return;
   }
   if(benar){
-    pesanKunci=''; gagal.reset(); { const ss=tok||window.__sesi; sisaMulai(ss&&String(ss.ver).charAt(0)==='u'?ss.exp:0); } await animSukses(); terkunci=false; document.body.classList.remove('pinlock'); tutup(); mulaiTimer(); return;
+    pesanKunci=''; gagal.reset(); { const ss=tok||window.__sesi; const u=ss&&String(ss.ver).charAt(0)==='u'; if(u){try{ls.set('sg_kode',JSON.stringify({k:pinKetik,exp:ss.exp}));const c=pesanOrder();if(c&&c.id&&!c.selesai){c.selesai=1;c.bukti=1;c.exp=ss.exp;ls.set('sg_order',JSON.stringify(c));}}catch(e){}} sisaMulai(u?ss.exp:0); } await animSukses(); terkunci=false; document.body.classList.remove('pinlock'); tutup(); mulaiTimer(); return;
   }
   const g=gagal.get(); g.n=(g.n||0)+1;
   if(g.n>=5){ g.until=Date.now()+Math.min(900,15*Math.pow(2,g.n-5))*1000; }
@@ -3208,7 +3212,7 @@ document.addEventListener('visibilitychange',()=>{
   else if(tersembunyiSejak&&baca()){const m=menit();if(m&&Date.now()-tersembunyiSejak>=m*60000)kunci();tersembunyiSejak=0;}
 });
 
-$('pinKunci').addEventListener('click',kunci);
+$('pinKunci').addEventListener('click',()=>{try{const sv=JSON.parse(ls.get('sg_kode')||'null');if(sv){sv.lo=1;ls.set('sg_kode',JSON.stringify(sv));}}catch(e){} clearInterval(sisaT); kunci();});
 $('pinAtur').addEventListener('click',atur);
 segarUI();
 if(baca()){terkunci=false;kunci();

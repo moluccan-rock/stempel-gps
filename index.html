@@ -344,7 +344,19 @@ window.BATAS_PERANGKAT='hp';/*BATAS*/
  #pinLock .bin{margin:6px 0 0;min-height:46px;border-radius:12px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);color:#fff;padding:0 14px;font-size:16px}
  #pinLock a.tgbtn{display:flex;align-items:center;justify-content:center;text-decoration:none;color:#fff;margin-top:8px;border-color:rgba(56,189,248,.55);background:linear-gradient(90deg,rgba(14,116,144,.55),rgba(3,105,161,.55))}
  #pinLock .qrl{font-size:.8125rem;font-weight:700;color:var(--muted);margin:10px 0 2px}
- #pinLock .qrtg{width:min(150px,50vw);margin-top:4px}
+ #pinLock .pbox.lebar{max-width:640px}
+ #pinLock .dua{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start;margin:4px 0 2px}
+ #pinLock .dua.satu{grid-template-columns:1fr}
+ #pinLock .dua .qrb{width:min(210px,100%,30dvh)}
+ #pinLock .dua .qrn{font-size:1.3rem;margin-top:6px}
+ #pinLock .dua a.tgbtn{margin-top:6px;padding:9px 8px;font-size:.85rem}
+ #pinLock .pbox.lebar{padding:18px 24px 10px}
+ #pinLock .pbox.lebar .pbtn{margin-top:6px}
+ #pinLock .pbox.lebar .tautan{margin-top:2px}
+ #pinLock .pbox.lebar h2{margin:0 0 4px}
+ #pinLock .pbox.lebar p{margin:2px 0 6px}
+ @media(max-width:520px){#pinLock .dua{grid-template-columns:1fr}}
+ #pinLock .qrtg{margin-top:4px}
  #pinLock .pbox{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain}
  #pinLock .tgs{font-size:.78rem;color:var(--muted);margin:6px 0 2px;min-height:1.2em}
  #pinLock .tgs.ok{color:#4ade80}
@@ -354,7 +366,12 @@ window.BATAS_PERANGKAT='hp';/*BATAS*/
  #pinLock .qrs{font-size:.8125rem;color:var(--muted);margin:2px 0 4px}
  #pinLock .spin{width:30px;height:30px;margin:6px auto 10px;border-radius:50%;border:3px solid rgba(255,255,255,.2);border-top-color:var(--c);animation:putar .8s linear infinite}
  #pinLock .kodeb{font:800 2rem/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.3em;color:#4ade80;margin:10px 0 8px;text-shadow:0 0 18px rgba(74,222,128,.6)}
- .sisaakses{align-self:center;font-size:.8125rem;color:var(--muted);padding:4px 10px;border:1px solid var(--line,rgba(255,255,255,.2));border-radius:999px}
+ #tgOv{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+ #tgOv .tgov{background:#0f1b2b;color:#e8f1ff;border:1px solid rgba(56,189,248,.4);border-radius:16px;padding:20px;max-width:340px;width:100%;text-align:center;font-size:.9rem}
+ #tgOv h3{margin:0 0 8px}
+ #tgOv .qrb{background:#fff;border-radius:12px;padding:6px;margin:10px auto;width:min(180px,60vw)}
+ #tgOv .tgov-a{display:block;color:#fff;background:rgba(3,105,161,.7);border-radius:10px;padding:10px;margin:8px 0;text-decoration:none}
+ .sisaakses{font-variant-numeric:tabular-nums;align-self:center;font-size:.8125rem;color:var(--muted);padding:4px 10px;border:1px solid var(--line,rgba(255,255,255,.2));border-radius:999px}
  @keyframes hijau{0%{transform:scale(1);background:rgba(74,222,128,.05)}45%{transform:scale(1.22) translateY(-5px);background:rgba(74,222,128,.55);box-shadow:0 0 26px rgba(74,222,128,.9)}100%{transform:scale(1);background:rgba(74,222,128,.18)}}
  @keyframes merah{0%,100%{background:rgba(248,113,113,.05)}40%{background:rgba(248,113,113,.5);box-shadow:0 0 24px rgba(248,113,113,.9)}}
  @keyframes cahaya{0%{opacity:0;transform:scale(.4)}40%{opacity:.8}100%{opacity:0;transform:scale(1.8)}}
@@ -424,7 +441,7 @@ try{if(window.PIN_RANTAI||window.PIN_API||window.PIN_TETAP||localStorage.getItem
   Suanggi Geotag
  </h1>
  <p>Stempel visual di gambar, plus metadata EXIF yang sama di dalam file.</p>
- <div class="pinbar"><span class="sisaakses" id="sisaAkses" style="display:none" aria-live="polite"></span><button type="button" class="sec" id="pinKunci" style="display:none">🔒 Kunci sekarang</button><button type="button" class="sec" id="pinAtur">🔓 Pasang PIN</button><button type="button" class="sec" id="temaBtn" style="display:none">🎨 Tampilan</button></div>
+ <div class="pinbar"><span class="sisaakses" id="sisaAkses" style="display:none" aria-live="polite"></span><button type="button" class="sec" id="tgAkses" style="display:none">📲 Hubungkan Telegram</button><button type="button" class="sec" id="pinKunci" style="display:none">⎋ Log out</button><button type="button" class="sec" id="pinAtur">🔓 Pasang PIN</button><button type="button" class="sec" id="temaBtn" style="display:none">🎨 Tampilan</button></div>
 </header>
 
 <!-- tab nav — 1 app, 2 tool -->
@@ -2736,14 +2753,17 @@ function cekLatar(){                                    // gerbang terbuka + ada
     if(!hidup()) return;
     const r=await lewatBingkai({m:'status',id:o.id});
     if(!hidup()) return;
-    if(r&&r.ok&&r.st==='ok'&&r.kode){ ls.set('sg_order',JSON.stringify({id:o.id,tot:o.tot,t:o.t,bukti:1,selesai:1,exp:r.exp})); viewKode(r); return; }
+    catatTg(o,r);
+    if(r&&r.ok&&r.st==='ok'&&r.kode){ ls.set('sg_order',JSON.stringify({id:o.id,tot:o.tot,t:o.t,bukti:1,selesai:1,exp:r.exp,tg:(r.tg||o.tg)?1:0})); viewKode(r); return; }
     if(r&&r.ok&&(r.st==='tolak'||r.st==='hilang')){ ls.set('sg_order',JSON.stringify({id:o.id,tot:o.tot,t:o.t,bukti:1,tolak:1})); const pl=$('pLanjut'); if(pl)pl.remove(); return; }
     latarT=setTimeout(loop,8000);
   };
   loop();
 }
 const tautanTg=o=>'https://t.me/'+window.BOT_USER+'?start='+o.id;
-const tombolTg=o=>window.BOT_USER?'<div class="qrl">2 · Telegram (opsional, kode juga masuk Telegram)</div><div class="qrb qrtg" id="qrTg"><span class="muted">QR…</span></div><div class="tgs" id="tgStat">Scan QR ini dari HP (atau tekan tombol di bawah), lalu tekan Start di bot.</div><a class="pbtn tgbtn" id="bBot" href="'+esc(tautanTg(o))+'" target="_blank" rel="noopener"><span class="plbl">📲 Buka bot Telegram (tekan Start)</span></a>':'';
+const OKTG='✅ Telegram terhubung — kode juga dikirim ke sana.';
+function catatTg(o,r){ if(r&&r.ok&&r.tg&&!o.tg){ o.tg=1; try{const c=pesanOrder(); if(c&&c.id===o.id){c.tg=1;ls.set('sg_order',JSON.stringify(c));}}catch(e){} } return !!o.tg; }
+const tombolTg=o=>!window.BOT_USER?'':o.tg?'<div class="kol" id="tgBlok"><div class="tgs ok" id="tgStat">'+OKTG+'</div></div>':'<div class="kol" id="tgBlok"><div class="qrl">2 · Telegram (opsional)</div><div class="qrb qrtg" id="qrTg"><span class="muted">QR…</span></div><div class="tgs" id="tgStat">Scan QR, lalu tekan Start di bot. Kode juga masuk Telegram.</div><a class="pbtn tgbtn" id="bBot" href="'+esc(tautanTg(o))+'" target="_blank" rel="noopener"><span class="plbl">📲 Buka bot Telegram</span></a><div class="tgs">ID pesanan: <b>'+esc(o.id)+'</b><br>Lupa kode? ketik /kodeku di bot</div></div>';
 async function isiQrTg(o){ if(!window.BOT_USER)return; try{await muatQr();const q=qrcode(0,'M');q.addData(tautanTg(o));q.make();const e=$('qrTg');if(e)e.innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true});}catch(e){const b=$('qrTg');if(b)b.textContent='';} }
 function viewBeli(){
   henti();
@@ -2767,13 +2787,12 @@ function viewBeli(){
 async function viewBayar(o){
   henti();
   const pb=kartu('<h2>Bayar <span class="acc">'+rupiah(o.tot)+'</span></h2><p>Scan QRIS, bayar <b>tepat sesuai nominal</b> (termasuk 3 angka terakhir), lalu kirim bukti bayarnya.</p>'+
-    '<div class="qrl">1 · Scan QRIS, lalu bayar</div><div class="qrb" id="qrBox"><span class="muted">Membuat QR…</span></div>'+
-    '<div class="qrn">'+esc(rupiah(o.tot))+'</div><div class="qrs" id="qrSisa"></div>'+
-    '<div class="perr" id="bErr" role="alert"></div>'+
-    tombolTg(o)+'<input type="file" id="bFoto" accept="image/*" hidden>'+
+    '<div class="dua'+(o.tg||!window.BOT_USER?' satu':'')+'" id="duaKol"><div class="kol"><div class="qrl">1 · Scan QRIS, lalu bayar</div><div class="qrb" id="qrBox"><span class="muted">Membuat QR…</span></div>'+
+    '<div class="qrn">'+esc(rupiah(o.tot))+'</div><div class="qrs" id="qrSisa"></div></div>'+tombolTg(o)+'</div>'+
+    '<div class="perr" id="bErr" role="alert"></div><input type="file" id="bFoto" accept="image/*" hidden>'+
     '<button type="button" class="pbtn" id="bKirim"><span class="plbl">Kirim bukti bayar</span></button>'+
     '<button type="button" class="tautan" id="bBatal">Kembali</button>');
-  pb.style.animation='none';
+  pb.style.animation='none'; pb.classList.add('lebar');
   $('bBatal').addEventListener('click',()=>{henti();terkunci=false;kunci();});
   const akhir=o.t+30*60000;
   const tik=()=>{const s=Math.max(0,Math.round((akhir-Date.now())/1000));const e=$('qrSisa');if(!e){henti();return;}e.textContent=s>0?'Berlaku '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+' lagi':'Waktu habis. Jika sudah membayar, tetap kirim bukti.';};
@@ -2798,16 +2817,16 @@ function viewTunggu(o){
   henti();
   const bot=tombolTg(o);
   const pb=kartu('<h2>Menunggu <span class="acc">persetujuan</span></h2><p>Bukti bayar '+esc(rupiah(o.tot))+' sudah dikirim ke admin. Kode akses akan muncul di sini otomatis. Halaman ini boleh dibiarkan terbuka.</p>'+
-    '<div class="spin" aria-hidden="true"></div><div class="perr" id="bErr" role="alert"></div>'+bot+
+    '<div class="dua'+(o.tg||!window.BOT_USER?' satu':'')+'" id="duaKol"><div class="kol"><div class="spin" aria-hidden="true"></div><div class="perr" id="bErr" role="alert"></div></div>'+bot+'</div>'+
     '<button type="button" class="tautan" id="bBatal">Kembali ke layar kode</button>');
-  pb.style.animation='none';
+  pb.style.animation='none'; pb.classList.add('lebar');
   $('bBatal').addEventListener('click',()=>{henti();terkunci=false;kunci();});
   isiQrTg(o);
   const cek=async()=>{
     if(!$('bBatal')){henti();return;}
     const r=await lewatBingkai({m:'status',id:o.id});
-    if(r&&r.ok&&r.tg){const e=$('tgStat');if(e){e.textContent='✅ Telegram terhubung — kode juga akan dikirim ke sana.';e.className='tgs ok';}}
-    if(r&&r.ok&&r.st==='ok'&&r.kode){ henti(); ls.set('sg_order',JSON.stringify({id:o.id,tot:o.tot,t:o.t,bukti:1,selesai:1,exp:r.exp})); viewKode(r); return; }
+    if(catatTg(o,r)){const bl=$('tgBlok');if(bl&&!bl.querySelector('.ok'))bl.innerHTML='<div class="tgs ok" id="tgStat">'+OKTG+'</div>';const dk=$('duaKol');if(dk)dk.classList.add('satu');}
+    if(r&&r.ok&&r.st==='ok'&&r.kode){ henti(); ls.set('sg_order',JSON.stringify({id:o.id,tot:o.tot,t:o.t,bukti:1,selesai:1,exp:r.exp,tg:(r.tg||o.tg)?1:0})); viewKode(r); return; }
     if(r&&r.ok&&r.st==='tolak'){ henti(); ls.set('sg_order',JSON.stringify({id:o.id,tot:o.tot,t:o.t,bukti:1,tolak:1})); $('bErr').textContent='Bukti bayar ditolak admin. Hubungi admin atau buat pesanan baru.'; const sp=box.querySelector('.spin'); if(sp)sp.remove(); return; }
     if(r&&r.ok&&r.st==='hilang'){ henti(); ls.del('sg_order'); $('bErr').textContent='Pesanan tidak ditemukan. Buat pesanan baru.'; return; }
     pollT=setTimeout(cek,6000);
@@ -2821,9 +2840,27 @@ function viewKode(r){
 }
 function sisaMulai(exp){
   clearInterval(sisaT); const el=$('sisaAkses'); if(!el||!exp){if(el)el.style.display='none';return;}
-  const f=()=>{const ms=exp-Date.now(); if(ms<=0){clearInterval(sisaT);el.style.display='none';pesanKunci='Masa aktif kode berakhir. Beli akses baru atau masukkan kode lain.';tok=null;terkunci=false;kunci();return;}
-    const h=Math.floor(ms/36e5),d=Math.floor(h/24); el.textContent=d>=1?'Sisa '+d+' hari '+(h%24)+' jam':'Sisa '+h+' jam '+Math.floor(ms%36e5/6e4)+' mnt'; el.style.display='';};
-  f(); sisaT=setInterval(f,30000);
+  const p2=n=>String(n).padStart(2,'0');
+  const f=()=>{const ms=exp-Date.now(); if(ms<=0){clearInterval(sisaT);el.style.display='none';const tb=$('tgAkses');if(tb)tb.style.display='none';pesanKunci='Masa aktif kode berakhir. Beli akses baru atau masukkan kode lain.';tok=null;terkunci=false;kunci();return;}
+    const d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5),m=Math.floor(ms%36e5/6e4),dt=Math.floor(ms%6e4/1e3);
+    el.textContent='⏳ Sisa '+(d?d+' hari ':'')+p2(h)+':'+p2(m)+':'+p2(dt); el.style.display='';};
+  f(); sisaT=setInterval(f,1000); tgAksesMulai(exp);
+}
+/* tombol "Hubungkan Telegram" di dalam aplikasi (untuk yang sudah bayar tapi belum terhubung) */
+let tgAT=0;
+function tgAksesMulai(exp){
+  clearTimeout(tgAT); const b=$('tgAkses'); if(!b)return; b.style.display='none';
+  const o=pesanOrder(); if(!o||!o.id||o.tg||!window.BOT_USER||!(exp>Date.now()))return;
+  b.style.display=''; b.onclick=()=>tgAksesBuka(o);
+  const cek=async()=>{ const r=await lewatBingkai({m:'status',id:o.id}); if(catatTg(o,r)){b.style.display='none';const v=$('tgOv');if(v)v.remove();return;} tgAT=setTimeout(cek,15000); };
+  tgAT=setTimeout(cek,3000);
+}
+async function tgAksesBuka(o){
+  let v=$('tgOv'); if(v)v.remove();
+  v=document.createElement('div'); v.id='tgOv';
+  v.innerHTML='<div class="tgov"><h3>Hubungkan Telegram</h3><p>Scan QR dari HP, lalu tekan Start di bot. Kode akses Anda akan dikirim ke Telegram, dan perintah <b>/kodeku</b> bisa dipakai kalau lupa.</p><div class="qrb qrtg" id="qrTg"><span class="muted">QR…</span></div><a class="tgov-a" href="'+esc(tautanTg(o))+'" target="_blank" rel="noopener">📲 Buka bot Telegram</a><button type="button" class="sec" id="tgOvX">Tutup</button></div>';
+  document.body.appendChild(v); v.onclick=e=>{if(e.target===v||e.target.id==='tgOvX')v.remove();};
+  isiQrTg(o);
 }
 let sisaT=0;
 function masukGoogle(){ /* dinonaktifkan: PIN selalu diperiksa di halaman ini, tanpa pindah ke halaman Google */ }

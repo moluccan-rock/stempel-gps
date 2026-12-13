@@ -2795,17 +2795,16 @@ function kecilkan(file){return new Promise((res,rej)=>{const u=URL.createObjectU
 const pesanOrder=()=>{try{return JSON.parse(ls.get('sg_order')||'null');}catch(e){return null;}};
 function jenisPesanan(){                                // none | lanjut (masih berjalan) | bayar (kedaluwarsa → bayar lagi)
   const o=pesanOrder(),now=Date.now(); if(!o||o.tolak) return {j:'none'};
-  if(o.selesai) return (o.exp&&o.exp>now)?{j:'none',o:o}:{j:'bayar',o:o};   // sudah bayar & aktif: tidak ada tombol lanjut
+  if(o.selesai) return {j:'none',o:o};                                      // sudah bayar (aktif atau habis): mulai lagi dari "Belum punya kode?"
   if(now-o.t>48*3600*1000) return {j:'none'};
   if(o.bukti) return {j:'lanjut',o:o};                                      // bukti terkirim, menunggu admin
-  return (now-o.t<30*60000)?{j:'lanjut',o:o}:{j:'bayar',o:o};              // belum bukti: lanjut selama 30 menit, lewat itu → bayar lagi
+  return (now-o.t<30*60000)?{j:'lanjut',o:o}:{j:'none'};                   // belum bukti: lanjut selama 30 menit (QRIS masih berlaku), lewat itu mulai dari awal
 }
 function tombolBeli(){
   const wrap=document.createElement('div');wrap.className='beli';
   const k=jenisPesanan(), o=k.o;
   wrap.innerHTML='<button type="button" class="tautan" id="pBeli">Belum punya kode? Traktir ngopi klik di sini</button>'+
-    (k.j==='lanjut'?'<button type="button" class="tautan" id="pLanjut">Lanjutkan pesanan '+rupiah(o.tot)+'</button>':'')+
-    (k.j==='bayar'?'<button type="button" class="tautan" id="pBayar">Lanjut bayar (waktu/masa aktif habis)</button>':'');
+    (k.j==='lanjut'?'<button type="button" class="tautan" id="pLanjut">Lanjutkan pesanan '+rupiah(o.tot)+'</button>':'');
   return wrap;
 }
 let latarT=0, beliAktif=false;
@@ -2827,7 +2826,7 @@ function cekLatar(){                                    // gerbang terbuka + ada
 const tautanTg=o=>'https://t.me/'+window.BOT_USER+'?start='+o.id;
 const OKTG='✅ Telegram terhubung — kode juga dikirim ke sana.';
 function catatTg(o,r){ if(r&&r.ok&&r.tg&&!o.tg){ o.tg=1; try{const c=pesanOrder(); if(c&&c.id===o.id){c.tg=1;ls.set('sg_order',JSON.stringify(c));}}catch(e){} } return !!o.tg; }
-const tombolTg=o=>!window.BOT_USER?'':o.tg?'<div class="kol" id="tgBlok"><div class="tgs ok" id="tgStat">'+OKTG+'</div></div>':'<div class="kol" id="tgBlok"><div class="qrl">2 · Telegram (opsional)</div><div class="qrb qrtg" id="qrTg"><span class="muted">QR…</span></div><div class="tgs" id="tgStat">Scan QR, lalu tekan Start di bot. Kode juga masuk Telegram.</div><a class="pbtn tgbtn" id="bBot" href="'+esc(tautanTg(o))+'" target="_blank" rel="noopener"><span class="plbl">📲 Buka bot Telegram</span></a><div class="tgs">ID pesanan: <b>'+esc(o.id)+'</b><br>Lupa kode? ketik /kodeku di bot</div></div>';
+const tombolTg=o=>!window.BOT_USER?'':o.tg?'<div class="kol" id="tgBlok"><div class="tgs ok" id="tgStat">'+OKTG+'</div></div>':'<div class="kol" id="tgBlok"><div class="qrl">2 · Telegram (opsional)</div><div class="qrb qrtg" id="qrTg"><span class="muted">QR…</span></div><div class="tgs" id="tgStat">Scan QR, lalu tekan Start di bot. Kode juga masuk Telegram.</div><a class="pbtn tgbtn" id="bBot" href="'+esc(tautanTg(o))+'" target="_blank" rel="noopener"><span class="plbl">📲 Buka bot Telegram</span></a><div class="tgs">ID pesanan: <b>'+esc(o.id)+'</b><br>Belum terhubung / lupa kode? ketik /kodeku di bot</div></div>';
 async function isiQrTg(o){ if(!window.BOT_USER)return; try{await muatQr();const q=qrcode(0,'M');q.addData(tautanTg(o));q.make();const e=$('qrTg');if(e)e.innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true});}catch(e){const b=$('qrTg');if(b)b.textContent='';} }
 function viewBeli(){
   henti();
@@ -2836,6 +2835,8 @@ function viewBeli(){
   const pb=kartu('<h2>Pilih <span class="acc">paket akses</span></h2><p>Bayar lewat QRIS, kirim bukti bayar, lalu kode akses muncul otomatis setelah admin menyetujui. “xxx” = 3 angka unik untuk verifikasi.</p>'+
     '<div class="pakets">'+kar+'</div>'+
     '<input id="bNama" class="bin" type="text" maxlength="40" placeholder="Nama Anda" autocomplete="name" aria-label="Nama">'+
+    '<input id="bHp" class="bin" type="tel" inputmode="tel" maxlength="18" placeholder="Nomor Telegram, mis. 0812xxxxxxx (opsional)" autocomplete="tel" aria-label="Nomor Telegram">'+
+    '<p class="tgs" style="margin:0 0 6px">Nomor dipakai bot untuk mengenali Anda, jadi bisa terhubung ke Telegram belakangan dan kode tetap dikirim.</p>'+
     '<div class="perr" id="bErr" role="alert"></div>'+
     '<button type="button" class="pbtn" id="bLanjut"><span class="plbl">Buat kode pembayaran</span></button>'+
     '<button type="button" class="tautan" id="bBatal">Kembali</button>');
@@ -2844,8 +2845,9 @@ function viewBeli(){
   $('bBatal').addEventListener('click',()=>{henti();terkunci=false;kunci();});
   $('bLanjut').addEventListener('click',async()=>{
     const nama=$('bNama').value.trim(); if(nama.length<2){$('bErr').textContent='Isi nama Anda dulu.';return;}
+    const hp=$('bHp').value.replace(/[^\d+]/g,''); if(hp&&hp.replace(/\D/g,'').length<9){$('bErr').textContent='Nomor Telegram kurang lengkap (kosongkan kalau tidak mau mengisi).';return;}
     $('bLanjut').disabled=true;$('bLanjut').firstChild.textContent='Membuat…';$('bErr').textContent='';
-    const r=await lewatBingkai({m:'pesan',nama:nama,paket:paket});
+    const r=await lewatBingkai({m:'pesan',nama:nama,hp:hp,paket:paket});
     if(!r||r.galat||!r.ok){$('bErr').textContent=(r&&r.pesan)||'Tidak bisa menghubungi server. Coba lagi.';$('bLanjut').disabled=false;$('bLanjut').firstChild.textContent='Buat kode pembayaran';return;}
     const o={id:r.id,tot:r.tot,t:Date.now(),paket:r.paket||paket};
     ls.set('sg_order',JSON.stringify(o));

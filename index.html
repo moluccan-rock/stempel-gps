@@ -398,6 +398,7 @@ window.BATAS_PERANGKAT='hp';/*BATAS*/
 <script>
 /* TEMA DEFAULT: diisi otomatis oleh tombol "Simpan jadi default" di panel 🎨 Tampilan (?admin). */
 window.TEMA_DEFAULT=null;/*TEMA_DEFAULT*/
+window.TEMA_BAKU=window.TEMA_DEFAULT;try{var _c=JSON.parse(localStorage.getItem('sg_tema_srv')||'null');if(_c&&_c.tema)window.TEMA_DEFAULT=_c;}catch(e){}   /* tema dari server (diterapkan admin) menimpa bawaan file */
 window.TEMA_LIST=[['klasik','Klasik (bawaan)',['#02030a','#2dd4bf','#e5e9f0']],['kaca','Kaca',['#6366f1','#2dd4bf','#ec4899']],['neon','Neon Tepi',['#04060c','#2dd4bf','#f472b6']],['lembut','Lembut Timbul',['#161b26','#2dd4bf','#9fb0c8']],['bento','Bento',['#134e4a','#1a1530','#f1f5f9']],['langkah','Rel Langkah',['#0b1120','#6366f1','#f472b6']],['kertas','Kertas Terang',['#f3efe7','#0f766e','#b45309']],['hud','HUD Antariksa',['#03060c','#2dd4bf','#fbbf24']],['aurora','Aurora Gradien',['#8b5cf6','#2dd4bf','#f472b6']],['senja','Senja Hangat',['#3a1546','#fdba74','#fb7185']],['topo','Peta Topografi',['#0f1a14','#86efac','#fcd34d']],['polaroid','Polaroid',['#2b2a33','#fbf8f2','#fcd34d']],['brutal','Neo-Brutal',['#fff7d6','#fde047','#fb7185']]];
 (function(){
  var DEF={tema:'klasik',wall:'auto',img:null,dim:35,atm:true};
@@ -405,7 +406,7 @@ window.TEMA_LIST=[['klasik','Klasik (bawaan)',['#02030a','#2dd4bf','#e5e9f0']],[
   if(['auto','bintang','gambar'].indexOf(s.wall)<0)s.wall='auto';
   if(typeof s.img!=='string'||s.img.indexOf('data:image/')!==0)s.img=null;
   s.dim=Math.max(0,Math.min(80,+s.dim||0));s.atm=(s.atm!==false);return s;}
- window.temaAmbil=function(){var l=null;try{l=JSON.parse(localStorage.getItem('sg_tema')||'null')}catch(e){}
+ window.temaAmbil=function(){var l=null;try{if(/(^|[?&])admin(=|&|$)/.test(location.search))l=JSON.parse(localStorage.getItem('sg_tema')||'null')}catch(e){}
   return valid(Object.assign({},DEF,window.TEMA_DEFAULT||{},l||{}));};
  window.temaDefault=function(){return valid(Object.assign({},DEF,window.TEMA_DEFAULT||{}));};
  window.temaTerap=function(s){
@@ -2804,6 +2805,24 @@ function jenisPesanan(){                                // none | lanjut (masih 
   if(o.bukti) return {j:'lanjut',o:o};                                      // bukti terkirim, menunggu admin
   return (now-o.t<30*60000)?{j:'lanjut',o:o}:{j:'none'};                   // belum bukti: lanjut selama 30 menit (QRIS masih berlaku), lewat itu mulai dari awal
 }
+window.__adminAuth=()=>{const s=tok||window.__sesi; if(!s||String(s.ver).charAt(0)==='u')return null; return s.t?{t:s.t}:{ver:s.ver,exp:s.exp,tok:s.tok};};
+window.__bingkai=lewatBingkai;
+let temaV=''; try{const c=JSON.parse(ls.get('sg_tema_srv')||'null'); if(c&&c.v)temaV=String(c.v);}catch(e){}
+async function temaSinkron(){                              // ambil tema terbaru yang diterapkan admin (tanpa perlu update file)
+  if(!API()||document.hidden)return;
+  try{
+    const r=await lewatBingkai({m:'tema',v:temaV});
+    if(!r||!r.ok||r.galat||r.same)return;
+    if(r.none){ if(temaV){try{ls.del('sg_tema_srv');}catch(e){} temaV=''; window.TEMA_DEFAULT=window.TEMA_BAKU||null; if(window.temaTerap)window.temaTerap(window.temaAmbil()); } return; }
+    const t=r.t, o={tema:t.tema,wall:t.wall,dim:+t.dim,atm:!(t.atm===false||t.atm==='false'||t.atm==='0'),v:String(t.v)};
+    if(t.wall==='gambar'&&r.img)o.img=r.img;
+    try{ls.set('sg_tema_srv',JSON.stringify(o));}catch(e){}
+    temaV=o.v; window.TEMA_DEFAULT=o; if(window.temaTerap)window.temaTerap(window.temaAmbil());
+  }catch(e){}
+}
+window.temaSinkron=temaSinkron;
+setTimeout(temaSinkron,900); setInterval(temaSinkron,120000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)temaSinkron();});
 function tombolBeli(){
   const wrap=document.createElement('div');wrap.className='beli';
   const k=jenisPesanan(), o=k.o;
@@ -3049,7 +3068,7 @@ async function bukaAsli(){
     window.__sesi=null; srv=await panggil({a:'buka',pin:inp.value,cid:cid()});
     if(srv&&srv.galat&&!srv.err&&window.PIN_PUB){                       // jalur langsung diblokir → coba lewat iframe tersembunyi
       const b=await lewatBingkai({m:'buka',pin:inp.value});
-      if(b&&!b.galat){ if(b.ok){ if(await verifSg(b.t)){const pt=b.t.split('.');window.__sesi={ver:pt[0],exp:Number(pt[1])};srv={ok:true,via:'bingkai'};benar=true;tok=null;} else srv={ok:false,pesan:'Balasan server tidak valid.'}; } else srv=b; }
+      if(b&&!b.galat){ if(b.ok){ if(await verifSg(b.t)){const pt=b.t.split('.');window.__sesi={ver:pt[0],exp:Number(pt[1]),t:b.t};srv={ok:true,via:'bingkai'};benar=true;tok=null;} else srv={ok:false,pesan:'Balasan server tidak valid.'}; } else srv=b; }
       else srv.rinci=(srv.rinci||'')+' | '+(b&&b.rinci||'');
     }
     if(!benar){ benar=!!(srv&&srv.ok&&srv.via!=='bingkai'); if(benar) tok=srv; }
@@ -3444,7 +3463,9 @@ resize();start();
  <label for="tmDim" style="display:block">Gelapkan gambar: <b id="tmDimV">35%</b></label>
  <input type="range" id="tmDim" min="0" max="80" step="5" value="35">
  <div class="tact">
-  <button type="button" id="tmDefault">💾 Simpan jadi default semua pengguna</button>
+  <button type="button" id="tmTerap">📡 Terapkan ke semua pengguna (langsung)</button>
+  <button type="button" class="sec" id="tmDefault">💾 Cadangan: unduh index.html</button>
+  <button type="button" class="sec" id="tmCabut">🧹 Cabut tema server (kembali ke bawaan file)</button>
   <button type="button" class="sec" id="tmReset">↺ Kembali ke default</button>
   <button type="button" class="sec" id="tmHapusGbr">Hapus gambar</button>
   <button type="button" class="sec" id="tmTutup">Selesai</button>
@@ -3517,6 +3538,29 @@ resize();start();
    msg('✅ Wallpaper dipasang ('+Math.round(d.length*0.75/1024)+' KB). Atur kegelapan bila teks kurang jelas.');
   }catch(err){msg('⚠️ '+(err&&err.message?err.message:'Gambar gagal diproses.'),true);}
   e.target.value='';
+ });
+ function kecilData(d,maks){return new Promise(function(res,rej){var im=new Image();im.onload=function(){var W=im.naturalWidth,H=im.naturalHeight,sisi=[1280,1000,800,640,480],kual=[.6,.5,.4,.3],hasil=null;
+   for(var a=0;a<sisi.length&&!hasil;a++){var sc=Math.min(1,sisi[a]/Math.max(W,H)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(W*sc));c.height=Math.max(1,Math.round(H*sc));c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+    for(var b=0;b<kual.length;b++){var x=c.toDataURL('image/jpeg',kual[b]);if(x.length<=maks){hasil=x;break;}}}
+   hasil?res(hasil):rej(new Error('Gambar terlalu rumit untuk dikecilkan. Pilih gambar lain.'));};im.onerror=function(){rej(new Error('Gambar tidak terbaca.'));};im.src=d;});}
+ async function kirimTema(extra){
+  var au=window.__adminAuth&&window.__adminAuth(); if(!au)throw new Error('Sesi admin tidak ditemukan. Muat ulang halaman dan masuk dengan PIN admin.');
+  var o=Object.assign({m:'tema_set'},au,extra),r=await window.__bingkai(o);
+  if(!r||r.galat)throw new Error('Tidak bisa menghubungi server.'); if(!r.ok)throw new Error(r.pesan||'Ditolak server.'); return r;
+ }
+ $('tmTerap').addEventListener('click',async function(){
+  msg('⏳ Menerapkan ke semua pengguna…');
+  try{
+   var o={tema:st.tema,wall:st.wall,dim:st.dim,atm:st.atm?'1':'0'};
+   if(st.wall==='gambar'){if(!st.img)throw new Error('Belum ada gambar wallpaper.');o.img=await kecilData(st.img,100000);}
+   await kirimTema(o); if(window.temaSinkron)window.temaSinkron();
+   msg('✅ Tema sudah berlaku untuk semua pengguna. Yang sedang membuka aplikasi mendapat tema baru dalam ±2 menit, yang membuka berikutnya langsung.');
+  }catch(err){msg('⚠️ '+(err&&err.message?err.message:'Gagal menerapkan.'),true);}
+ });
+ $('tmCabut').addEventListener('click',async function(){
+  msg('⏳ Mencabut tema server…');
+  try{await kirimTema({hapus:'1'});if(window.temaSinkron)window.temaSinkron();msg('✅ Tema server dicabut. Pengguna kembali ke tema bawaan file.');}
+  catch(err){msg('⚠️ '+(err&&err.message?err.message:'Gagal.'),true);}
  });
  $('tmDefault').addEventListener('click',async function(){
   msg('⏳ Menyiapkan file…');

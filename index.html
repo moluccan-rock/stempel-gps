@@ -371,6 +371,10 @@ window.BATAS_PERANGKAT='hp';/*BATAS*/
  #pinLock .qrs{font-size:.8125rem;color:var(--muted);margin:2px 0 4px}
  #pinLock .spin{width:30px;height:30px;margin:6px auto 10px;border-radius:50%;border:3px solid rgba(255,255,255,.2);border-top-color:var(--c);animation:putar .8s linear infinite}
  #pinLock .kodeb{font:800 2rem/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.3em;color:#4ade80;margin:10px 0 8px;text-shadow:0 0 18px rgba(74,222,128,.6)}
+ #qrBesar{position:fixed;inset:0;z-index:10001;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:14px;cursor:zoom-out}
+ #qrBesar .qb{background:#fff;border-radius:16px;padding:10px;width:min(88vmin,480px);text-align:center;color:#223}
+ #qrBesar p{margin:6px 0 2px;font-size:.8rem}
+ #pinLock .qrb svg,#tgOv .qrb svg{cursor:zoom-in}
  #tgOv{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
  #tgOv .tgov{background:#0f1b2b;color:#e8f1ff;border:1px solid rgba(56,189,248,.4);border-radius:16px;padding:20px;max-width:340px;width:100%;text-align:center;font-size:.9rem}
  #tgOv h3{margin:0 0 8px}
@@ -2827,7 +2831,21 @@ const tautanTg=o=>'https://t.me/'+window.BOT_USER+'?start='+o.id;
 const OKTG='✅ Telegram terhubung — kode juga dikirim ke sana.';
 function catatTg(o,r){ if(r&&r.ok&&r.tg&&!o.tg){ o.tg=1; try{const c=pesanOrder(); if(c&&c.id===o.id){c.tg=1;ls.set('sg_order',JSON.stringify(c));}}catch(e){} } return !!o.tg; }
 const tombolTg=o=>!window.BOT_USER?'':o.tg?'<div class="kol" id="tgBlok"><div class="tgs ok" id="tgStat">'+OKTG+'</div></div>':'<div class="kol" id="tgBlok"><div class="qrl">2 · Telegram (opsional)</div><div class="qrb qrtg" id="qrTg"><span class="muted">QR…</span></div><div class="tgs" id="tgStat">Scan QR, lalu tekan Start di bot. Kode juga masuk Telegram.</div><a class="pbtn tgbtn" id="bBot" href="'+esc(tautanTg(o))+'" target="_blank" rel="noopener"><span class="plbl">📲 Buka bot Telegram</span></a><div class="tgs">ID pesanan: <b>'+esc(o.id)+'</b><br>Belum terhubung / lupa kode? ketik /kodeku di bot</div></div>';
-async function isiQrTg(o){ if(!window.BOT_USER)return; try{await muatQr();const q=qrcode(0,'M');q.addData(tautanTg(o));q.make();const e=$('qrTg');if(e)e.innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true});}catch(e){const b=$('qrTg');if(b)b.textContent='';} }
+function svgQr(q){                                   // QR tajam, latar putih, zona tenang 4 modul (syarat kamera HP)
+  const n=q.getModuleCount(),m=4,t=n+m*2;let d='';
+  for(let r=0;r<n;r++){let c=0;while(c<n){if(q.isDark(r,c)){let e=c;while(e<n&&q.isDark(r,e))e++;d+='M'+(c+m)+' '+(r+m)+'h'+(e-c)+'v1h-'+(e-c)+'z';c=e;}else c++;}}
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+t+' '+t+'" shape-rendering="crispEdges" role="img" aria-label="Kode QR" style="display:block;width:100%;height:auto"><rect width="'+t+'" height="'+t+'" fill="#fff"/><path d="'+d+'" fill="#000"/></svg>';
+}
+/* ketuk QR → tampil besar supaya mudah discan kamera */
+document.addEventListener('click',ev=>{
+  const sv=ev.target.closest&&ev.target.closest('#pinLock .qrb svg, #tgOv .qrb svg'); if(!sv)return;
+  const host=document.getElementById('pinLock'); if(!host)return;
+  const old=document.getElementById('qrBesar'); if(old){old.remove();return;}
+  const v=document.createElement('div'); v.id='qrBesar';
+  v.innerHTML='<div class="qb">'+sv.outerHTML.replace(/style="[^"]*"/,'style="display:block;width:100%;height:auto"')+'<p>Arahkan kamera HP ke QR ini. Ketuk untuk menutup.</p></div>';
+  v.onclick=()=>v.remove(); (document.getElementById('tgOv')||host).appendChild(v);
+});
+async function isiQrTg(o){ if(!window.BOT_USER)return; try{await muatQr();const q=qrcode(0,'M');q.addData(tautanTg(o));q.make();const e=$('qrTg');if(e)e.innerHTML=svgQr(q);}catch(e){const b=$('qrTg');if(b)b.textContent='';} }
 function viewBeli(){
   henti();
   let paket='minggu';
@@ -2868,7 +2886,7 @@ async function viewBayar(o){
   const akhir=o.t+30*60000;
   const tik=()=>{const s=Math.max(0,Math.round((akhir-Date.now())/1000));const e=$('qrSisa');if(!e){henti();return;}e.textContent=s>0?'Berlaku '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+' lagi':'Waktu habis. Jika sudah membayar, tetap kirim bukti.';};
   tik();cdT=setInterval(tik,1000);
-  try{await muatQr();const q=qrcode(0,'M');q.addData(qrisDinamis(QRIS(),o.tot));q.make();const e=$('qrBox');if(e)e.innerHTML=q.createSvgTag({cellSize:6,margin:3,scalable:true});}
+  try{await muatQr();const q=qrcode(0,'M');q.addData(qrisDinamis(QRIS(),o.tot));q.make();const e=$('qrBox');if(e)e.innerHTML=svgQr(q);}
   catch(e){const b=$('qrBox');if(b)b.textContent='QR gagal dimuat. Periksa internet lalu buka ulang.';}
   isiQrTg(o);
   $('bKirim').addEventListener('click',()=>$('bFoto').click());

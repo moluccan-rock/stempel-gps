@@ -475,6 +475,11 @@ try{if(window.PIN_RANTAI||window.PIN_API||window.PIN_TETAP||localStorage.getItem
  <label for="foto">Pilih foto (JPG / PNG / WebP / HEIC iPhone)</label>
  <input type="file" id="foto" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif">
  <p class="hint">Jika foto punya GPS dan waktu EXIF, isian di bawah terisi otomatis. Metadata kamera asli (Make, Model, exposure) dipertahankan.</p>
+ <div id="kamBox" style="display:none;margin-top:10px">
+  <button type="button" class="sec" id="btnKamera">📷 Ambil foto langsung (uji coba admin)</button>
+  <input type="file" id="fotoKamera" accept="image/*" capture="environment" hidden>
+  <p class="hint" id="kamNote" style="display:none">🔒 Mode kamera: tanggal, jam, zona waktu, koordinat, dan ketinggian diambil dari perangkat saat foto diambil dan tidak bisa diubah. Nama tempat, alamat, dan catatan boleh diedit (stempel akan menandai bila alamat diubah manual). <button type="button" class="sec" id="btnKamKeluar" style="margin-top:6px">Keluar mode kamera</button></p>
+ </div>
 </section>
 
 <section class="card" aria-labelledby="h-lokasi">
@@ -1474,7 +1479,8 @@ async function render(){
   const y0=H-stripH, mapW=Math.round(stripH*1.4);
   const koord=`Lat ${k.lat.toFixed(6)}, Long ${k.lng.toFixed(6)}`;
   const hari=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][new Date(w.Y,w.M-1,w.D).getDay()];
-  const waktu=`${hari}, ${two(w.D)}/${two(w.M)}/${w.Y} ${w.h%12||12}:${two(w.mi)} ${w.h>=12?'PM':'AM'} ${w.zona}`;
+  let waktu=`${hari}, ${two(w.D)}/${two(w.M)}/${w.Y} ${w.h%12||12}:${two(w.mi)} ${w.h>=12?'PM':'AM'} ${w.zona}`;
+  if(window.__kamAlamatManual) waktu+=' · alamat diisi manual';
 
   const stempel=$('pakaiStempel').checked;
   const peta=stempel?await buatPeta(k.lat,k.lng,+$('zoom').value,mapW,stripH):{ok:true,count:9};
@@ -3582,6 +3588,52 @@ resize();start();
  btn.addEventListener('click',buka);$('tmTutup').addEventListener('click',tutup);
  box.addEventListener('click',function(e){if(e.target===box)tutup();});
  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&box.classList.contains('show'))tutup();});
+})();
+/* ===== MODE KAMERA (uji coba, hanya sesi admin) =====
+   Foto diambil dengan kamera bawaan perangkat. Tanggal/jam/zona/koordinat/ketinggian diambil dari perangkat saat itu dan dikunci;
+   hanya keterangan (nama tempat, alamat, catatan) yang boleh diubah, dan perubahan alamat ditandai di stempel. */
+(function(){
+  const KUNCI=['lat','lng','alt','tgl','jam','tz'];
+  let aktif=false;
+  function kunciKam(on){
+    aktif=on; if(!window.__kamKunciUlang)window.__kamAlamatManual=false;
+    KUNCI.forEach(id=>{const e=$(id); if(!e)return; if(e.tagName==='SELECT'){e.disabled=on;}else{e.readOnly=on;} e.style.opacity=on?'.75':'';});
+    ['btnCari','btnAcak'].forEach(id=>{const b=$(id); if(b)b.disabled=on;});
+    document.querySelectorAll('button[onclick="lokasiSaya()"]').forEach(b=>b.disabled=on);
+    $('foto').disabled=on; $('kamNote').style.display=on?'':'none';
+  }
+  ['nama','alamat'].forEach(id=>{$(id).addEventListener('input',ev=>{if(aktif&&ev.isTrusted)window.__kamAlamatManual=true;});});
+  function adaAdmin(){ try{ const a=window.__adminAuth&&window.__adminAuth(); $('kamBox').style.display=a?'':'none'; if(!a&&aktif)keluar(); }catch(e){} }
+  function jagaKunci(){ if(!aktif)return; ['btnCari','btnAcak'].forEach(id=>{const b=$(id); if(b&&!b.disabled)b.disabled=true;}); }
+  setInterval(()=>{adaAdmin();jagaKunci();},700); adaAdmin();
+  function keluar(){ kunciKam(false); $('foto').value=''; $('fotoKamera').value=''; img=null; originalExif=null; const cv=$('cv'); if(cv)cv.style.display='none'; $('btnDl').disabled=true; setStatus('Mode kamera ditutup. Foto kamera dihapus dari aplikasi.'); }
+  $('btnKamKeluar').addEventListener('click',keluar);
+  $('btnKamera').addEventListener('click',()=>{ const a=window.__adminAuth&&window.__adminAuth(); if(!a){setStatus('⚠️ Mode kamera hanya untuk sesi admin (masuk dengan kode dari email).');return;} $('fotoKamera').click(); });
+  $('fotoKamera').addEventListener('change',async e=>{
+    const f=e.target.files[0]; if(!f)return;
+    const a=window.__adminAuth&&window.__adminAuth(); if(!a){setStatus('⚠️ Mode kamera hanya untuk sesi admin.');e.target.value='';return;}
+    setStatus('📍 Membaca lokasi & waktu perangkat...');
+    let pos; try{ pos=await posisiPerangkat(); }catch(err){ setStatus('⚠️ Lokasi perangkat belum terbaca ('+err.message+'). Aktifkan GPS/izin lokasi lalu ambil foto lagi.'); e.target.value=''; return; }
+    const sekarang=Date.now();
+    kunciKam(false);                                              // buka kunci sementara supaya alur foto biasa bisa mengisi form
+    const dt=new DataTransfer(); dt.items.add(f); $('foto').disabled=false; $('foto').files=dt.files;
+    await $('foto').onchange({target:$('foto')});                 // alur normal: HEIC, EXIF, muat gambar
+    if(!img){ e.target.value=''; return; }
+    // zona waktu: pakai zona perangkat bila cocok dengan WIB/WITA/WIT, selain itu pertahankan pilihan sekarang
+    const offJam=-new Date(sekarang).getTimezoneOffset()/60; let tz=$('tz').value;
+    Object.keys(TZ_OFFSET).forEach(k=>{ if(TZ_OFFSET[k]===offJam&&/^WI/.test(k)) tz=k; });
+    $('tz').value=tz; const t=new Date(sekarang+TZ_OFFSET[tz]*36e5), iso=t.toISOString();
+    $('tgl').value=iso.slice(0,10); $('jam').value=iso.slice(11,16);
+    $('lat').value=pos.coords.latitude.toFixed(6); $('lng').value=pos.coords.longitude.toFixed(6);
+    $('alt').value=(pos.coords.altitude!=null&&isFinite(pos.coords.altitude))?pos.coords.altitude.toFixed(1):'0';
+    manual=true; kunciKam(true);
+    try{ await cariAlamat(); }catch(err){}
+    const ak=Math.round(pos.coords.accuracy||0);
+    await buatGeotag();
+    window.__kamKunciUlang=true; kunciKam(true); window.__kamKunciUlang=false;   // cariAlamat/buatGeotag bisa membuka tombol lagi
+    setStatus('📷 Mode kamera: waktu & lokasi dari perangkat'+(ak?' (akurasi ± '+ak+' m)':'')+'. ');
+    e.target.value='';
+  });
 })();
 try{const al=document.getElementById('autoLok');if(al){const v=localStorage.getItem('sg_autolok');if(v==='0')al.checked=false;al.addEventListener('change',()=>{try{localStorage.setItem('sg_autolok',al.checked?'1':'0');}catch(e){}});}}catch(e){}
 </script>

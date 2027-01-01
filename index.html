@@ -929,17 +929,17 @@ $('foto').onchange=async e=>{
 let manual=false;   // true = pengguna mengisi/mencari lokasi sendiri → jangan ditimpa lokasi perangkat
 ['lat','lng','nama','alamat'].forEach(id=>{const e=document.getElementById(id);if(e)e.addEventListener('input',ev=>{if(ev.isTrusted)manual=true;});});
 const AKURASI_MAKS=50;   // meter: lokasi perangkat hanya dipakai bila akurasinya ≤ 50 m
-function posisiPerangkat(maks=AKURASI_MAKS,batas=30000){return new Promise((ok,gagal)=>{
+function posisiPerangkat(maks=AKURASI_MAKS,batas=15000){return new Promise((ok,gagal)=>{
   if(!navigator.geolocation){gagal(new Error('Browser tidak mendukung lokasi'));return;}
   let terbaik=null,selesai=false,id=null,tm=null;
   const akhir=(fn,v)=>{ if(selesai)return; selesai=true; try{navigator.geolocation.clearWatch(id);}catch(e){} clearTimeout(tm); fn(v); };
-  tm=setTimeout(()=>{ const a=terbaik?Math.round(terbaik.coords.accuracy):null;
+  tm=setTimeout(()=>{ if(terbaik){ akhir(ok,terbaik); return; } const a=null;
     akhir(gagal,new Error(a?('sinyal GPS baru akurat ± '+a+' m, dibutuhkan ≤ '+maks+' m. Coba di dekat jendela/tempat terbuka; iPad/laptop tanpa GPS hanya tahu lokasi perkiraan'):'lokasi tidak tersedia')); },batas);
   id=navigator.geolocation.watchPosition(p=>{
     if(!terbaik||p.coords.accuracy<terbaik.coords.accuracy)terbaik=p;
     const a=Math.round(p.coords.accuracy||0);
     if(a<=maks){akhir(ok,p);return;}
-    setStatus('📡 Menunggu sinyal GPS yang akurat... sekarang ± '+a+' m, target ≤ '+maks+' m');
+    setStatus('📡 Membaca lokasi perangkat... akurasi sekarang ± '+a+' m (target ≤ '+maks+' m, maks. 15 detik)');
   },e=>akhir(gagal,new Error(e&&e.code===1?'izin lokasi ditolak':'lokasi tidak tersedia')),{enableHighAccuracy:true,timeout:batas,maximumAge:0});
 });}
 async function lokasiOtomatis(){
@@ -957,13 +957,13 @@ async function lokasiOtomatis(){
 }
 async function lokasiSaya(){ manual=false;
   if(!navigator.geolocation){ setStatus('⚠️ Browser ini tidak mendukung GPS.'); return; }
-  setStatus('⏳ Melacak GPS perangkat (target akurasi ≤ '+AKURASI_MAKS+' m)...');
-  let p; try{ p=await posisiPerangkat(); }catch(e){ setStatus('⚠️ Lokasi perangkat tidak dipakai: '+e.message+'. Koordinat di form tidak diubah.'); return; }
+  setStatus('⏳ Membaca lokasi perangkat...');
+  let p; try{ p=await posisiPerangkat(); }catch(e){ setStatus('⚠️ Lokasi perangkat tidak terbaca ('+e.message+'). Koordinat di form tidak diubah.'); return; }
   $('lat').value=p.coords.latitude.toFixed(6);
   $('lng').value=p.coords.longitude.toFixed(6);
   if(p.coords.altitude!=null && isFinite(p.coords.altitude)) $('alt').value=p.coords.altitude.toFixed(1);
   exifNote=' (koordinat dari GPS perangkat)';
-  setStatus('✅ Lokasi GPS didapat (akurasi ± '+Math.round(p.coords.accuracy)+' m). Mencari alamat lengkap...');
+  setStatus('✅ Lokasi perangkat didapat (akurasi ± '+Math.round(p.coords.accuracy)+' m'+(p.coords.accuracy>AKURASI_MAKS?', perkiraan — perangkat tanpa GPS/di dalam ruangan':'')+'). Mencari alamat lengkap...');
   if(img) render();
   setTimeout(()=>cariAlamat(), 200);
 }
@@ -3609,7 +3609,6 @@ resize();start();
     aktif=on; if(!window.__kamKunciUlang)window.__kamAlamatManual=false;
     KUNCI.forEach(id=>{const e=$(id); if(!e)return; if(e.tagName==='SELECT'){e.disabled=on;}else{e.readOnly=on;} e.style.opacity=on?'.75':'';});
     ['btnCari','btnAcak'].forEach(id=>{const b=$(id); if(b)b.disabled=on;});
-    document.querySelectorAll('button[onclick="lokasiSaya()"]').forEach(b=>b.disabled=on);
     $('foto').disabled=on; $('kamNote').style.display=on?'':'none'; if(!on){ $('btnKamUlang').style.display='none'; $('btnBuat').disabled=false; }
   }
   ['nama','alamat'].forEach(id=>{$(id).addEventListener('input',ev=>{if(aktif&&ev.isTrusted)window.__kamAlamatManual=true;});});
@@ -3620,7 +3619,7 @@ resize();start();
   $('btnKamKeluar').addEventListener('click',keluar);
   $('btnKamera').addEventListener('click',()=>{ const a=window.__adminAuth&&window.__adminAuth(); if(!a){setStatus('⚠️ Mode kamera hanya untuk sesi admin (masuk dengan kode dari email).');return;} $('fotoKamera').click(); });
   async function isiDariPerangkat(){
-    setStatus('📍 Membaca lokasi & waktu perangkat (target akurasi ≤ '+AKURASI_MAKS+' m)...');
+    setStatus('📍 Membaca lokasi & waktu perangkat...');
     let pos; try{ pos=await posisiPerangkat(); }catch(err){
       setStatus('⚠️ Foto sudah masuk, tetapi lokasi perangkat belum terbaca: '+err.message+'. Tekan "🔄 Baca lokasi lagi" setelah GPS/izin lokasi siap.');
       $('btnKamUlang').style.display=''; $('btnBuat').disabled=true; return false; }
@@ -3638,7 +3637,7 @@ resize();start();
     await buatGeotag();
     window.__kamKunciUlang=true; kunciKam(true); window.__kamKunciUlang=false;
     const ak=Math.round(pos.coords.accuracy||0);
-    setStatus('📷 Foto kamera siap: waktu & lokasi dari perangkat'+(ak?' (akurasi ± '+ak+' m)':'')+'. Lengkapi nama tempat/alamat/catatan lalu tekan Buat geotag / Unduh.');
+    setStatus('📷 Foto kamera siap: waktu & lokasi dari perangkat'+(ak?' (akurasi ± '+ak+' m'+(ak>AKURASI_MAKS?', perkiraan perangkat':'')+')':'')+'. Lengkapi nama tempat/alamat/catatan lalu tekan Buat geotag / Unduh.');
     try{ $('cv').scrollIntoView({behavior:'smooth',block:'center'}); }catch(err){}
     return true;
   }

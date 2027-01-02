@@ -522,7 +522,7 @@ try{if(window.PIN_RANTAI||window.PIN_API||window.PIN_TETAP||localStorage.getItem
  <h2 id="h-waktu">3 · Waktu &amp; Note</h2>
  <div class="row">
   <div><label for="tgl">Tanggal</label><input id="tgl" type="date"></div>
-  <div><label for="jam">Jam</label><input id="jam" type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM (24 jam)" autocomplete="off" pattern="[0-2][0-9]:[0-5][0-9]"></div>
+  <div><label for="jam">Jam</label><input id="jam" type="hidden"><div style="display:flex;gap:6px;align-items:center"><select id="jamH" aria-label="Jam (00–23)" style="flex:1"></select><b>:</b><select id="jamM" aria-label="Menit (00–59)" style="flex:1"></select></div></div>
   <div><label for="tz">Zona waktu</label>
    <select id="tz">
     <option value="WIB">WIB (+07:00)</option>
@@ -3595,18 +3595,18 @@ resize();start();
  box.addEventListener('click',function(e){if(e.target===box)tutup();});
  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&box.classList.contains('show'))tutup();});
 })();
-/* ===== Jam 24 jam (tanpa AM/PM): format otomatis HH:MM ===== */
+/* ===== Jam 24 jam: pilihan jam (00–23) & menit (00–59), tanpa AM/PM ===== */
 (function(){
-  const j=document.getElementById('jam'); if(!j)return;
-  function rapi(penuh){
-    let d=j.value.replace(/\D/g,'').slice(0,4), v=d;
-    if(d.length>=3) v=d.slice(0,2)+':'+d.slice(2);
-    if(penuh){ if(d.length===1) v='0'+d+':00'; else if(d.length===2) v=d+':00'; else if(d.length===3) v=(+d[0]>=3)?('0'+d[0]+':'+d.slice(1)):(d.slice(0,2)+':'+d[2]+'0'); }
-    if(v.length===5){ let h=Math.min(+v.slice(0,2),23), m=Math.min(+v.slice(3),59); v=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0'); }
-    if(j.value!==v) j.value=v;
-  }
-  j.addEventListener('input',()=>rapi(false));
-  j.addEventListener('blur',()=>{ rapi(true); j.dispatchEvent(new Event('change',{bubbles:true})); });
+  const j=document.getElementById('jam'),H=document.getElementById('jamH'),M=document.getElementById('jamM'); if(!j||!H||!M)return;
+  const p2=n=>String(n).padStart(2,'0');
+  for(let i=0;i<24;i++)H.add(new Option(p2(i),p2(i)));
+  for(let i=0;i<60;i++)M.add(new Option(p2(i),p2(i)));
+  const desc=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
+  function tampil(v){ const m=/^(\d{1,2}):(\d{2})/.exec(v||''); if(m){ H.value=p2(Math.min(+m[1],23)); M.value=p2(Math.min(+m[2],59)); } else { H.selectedIndex=-1; M.selectedIndex=-1; } }
+  Object.defineProperty(j,'value',{configurable:true,get(){return desc.get.call(j);},set(v){desc.set.call(j,v);tampil(v);}});
+  function dariPilihan(){ if(H.selectedIndex<0&&M.selectedIndex<0)return; const h=H.value||'00',m=M.value||'00'; desc.set.call(j,h+':'+m); H.value=h; M.value=m; j.dispatchEvent(new Event('change',{bubbles:true})); }
+  H.addEventListener('change',dariPilihan); M.addEventListener('change',dariPilihan);
+  tampil(j.value);
 })();
 try{const al=document.getElementById('autoLok');if(al){const v=localStorage.getItem('sg_autolok');if(v==='0')al.checked=false;al.addEventListener('change',()=>{try{localStorage.setItem('sg_autolok',al.checked?'1':'0');}catch(e){}});}}catch(e){}
 </script>

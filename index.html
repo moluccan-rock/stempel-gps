@@ -474,6 +474,8 @@ try{if(window.PIN_RANTAI||window.PIN_API||window.PIN_TETAP||localStorage.getItem
  <h2 id="h-foto">1 · Foto</h2>
  <label for="foto">Pilih foto (JPG / PNG / WebP / HEIC iPhone)</label>
  <input type="file" id="foto" accept="image/*,.jpg,.jpeg,.png,.webp,.heic,.heif">
+ <div style="margin-top:8px"><button type="button" class="sec" id="btnFotoKam">📷 Ambil foto dengan kamera</button>
+ <input type="file" id="fotoKam" accept="image/*" capture="environment" hidden></div>
  <p class="hint">Jika foto punya GPS dan waktu EXIF, isian di bawah terisi otomatis. Metadata kamera asli (Make, Model, exposure) dipertahankan.</p>
 
 </section>
@@ -3607,6 +3609,14 @@ resize();start();
   function dariPilihan(){ if(H.selectedIndex<0&&M.selectedIndex<0)return; const h=H.value||'00',m=M.value||'00'; desc.set.call(j,h+':'+m); H.value=h; M.value=m; j.dispatchEvent(new Event('change',{bubbles:true})); }
   H.addEventListener('change',dariPilihan); M.addEventListener('change',dariPilihan);
   tampil(j.value);
+})();
+/* ===== Tombol kamera untuk semua perangkat (Android/iPhone/tablet): foto langsung dimasukkan ke alur pilih foto biasa ===== */
+(function(){
+  const t=document.getElementById('btnFotoKam'),k=document.getElementById('fotoKam'),f=document.getElementById('foto'); if(!t||!k||!f)return;
+  t.addEventListener('click',()=>k.click());
+  k.addEventListener('change',async()=>{ const b=k.files&&k.files[0]; if(!b)return;
+    try{ const dt=new DataTransfer(); dt.items.add(b); f.files=dt.files; }catch(e){ setStatus('⚠️ Browser ini tidak bisa meneruskan foto kamera. Pakai tombol Pilih File.'); return; }
+    await f.onchange({target:f}); k.value=''; });
 })();
 try{const al=document.getElementById('autoLok');if(al){const v=localStorage.getItem('sg_autolok');if(v==='0')al.checked=false;al.addEventListener('change',()=>{try{localStorage.setItem('sg_autolok',al.checked?'1':'0');}catch(e){}});}}catch(e){}
 </script>

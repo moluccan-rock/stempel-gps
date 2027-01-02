@@ -474,7 +474,7 @@ try{if(window.PIN_RANTAI||window.PIN_API||window.PIN_TETAP||localStorage.getItem
  <h2 id="h-foto">1 · Foto</h2>
  <label for="foto">Pilih foto (JPG / PNG / WebP / HEIC iPhone)</label>
  <input type="file" id="foto" accept="image/*,.jpg,.jpeg,.png,.webp,.heic,.heif">
- <div style="margin-top:8px"><button type="button" class="sec" id="btnFotoKam">📷 Ambil foto dengan kamera</button>
+ <div style="margin-top:8px"><button type="button" class="sec" id="btnFotoKam">📷 Ambil foto dengan kamera</button> <button type="button" class="sec" id="btnFotoBawaan" title="Kalau kamera aplikasi tidak mau terbuka">Kamera bawaan HP</button>
  <input type="file" id="fotoKam" accept="image/*" capture="environment" hidden></div>
  <p class="hint">Jika foto punya GPS dan waktu EXIF, isian di bawah terisi otomatis. Metadata kamera asli (Make, Model, exposure) dipertahankan.</p>
 
@@ -3610,13 +3610,44 @@ resize();start();
   H.addEventListener('change',dariPilihan); M.addEventListener('change',dariPilihan);
   tampil(j.value);
 })();
-/* ===== Tombol kamera untuk semua perangkat (Android/iPhone/tablet): foto langsung dimasukkan ke alur pilih foto biasa ===== */
+/* ===== Kamera untuk semua browser/perangkat: kamera dalam aplikasi (getUserMedia) + cadangan kamera bawaan HP (capture) ===== */
 (function(){
-  const t=document.getElementById('btnFotoKam'),k=document.getElementById('fotoKam'),f=document.getElementById('foto'); if(!t||!k||!f)return;
-  t.addEventListener('click',()=>k.click());
-  k.addEventListener('change',async()=>{ const b=k.files&&k.files[0]; if(!b)return;
+  const t=document.getElementById('btnFotoKam'),tb=document.getElementById('btnFotoBawaan'),k=document.getElementById('fotoKam'),f=document.getElementById('foto'); if(!t||!k||!f)return;
+  async function masukkan(b){
     try{ const dt=new DataTransfer(); dt.items.add(b); f.files=dt.files; }catch(e){ setStatus('⚠️ Browser ini tidak bisa meneruskan foto kamera. Pakai tombol Pilih File.'); return; }
-    await f.onchange({target:f}); k.value=''; });
+    await f.onchange({target:f});
+  }
+  tb.addEventListener('click',()=>k.click());
+  k.addEventListener('change',async()=>{ const b=k.files&&k.files[0]; if(!b)return; await masukkan(b); k.value=''; });
+  let strm=null,ov=null,hadap='environment';
+  function tutup(){ try{strm&&strm.getTracks().forEach(x=>x.stop());}catch(e){} strm=null; if(ov){ov.remove();ov=null;} }
+  async function nyalakan(v){
+    try{strm&&strm.getTracks().forEach(x=>x.stop());}catch(e){}
+    strm=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:hadap},width:{ideal:4096},height:{ideal:2160}},audio:false});
+    v.srcObject=strm; await v.play();
+  }
+  t.addEventListener('click',async()=>{
+    if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)||!window.isSecureContext){ setStatus('ℹ️ Kamera aplikasi tidak tersedia di browser ini — memakai kamera bawaan HP.'); k.click(); return; }
+    ov=document.createElement('div'); ov.id='kamOv';
+    ov.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:space-between';
+    ov.innerHTML='<video id="kamVid" playsinline muted autoplay style="flex:1;min-height:0;width:100%;object-fit:contain;background:#000"></video>'+
+      '<div style="display:flex;gap:10px;justify-content:center;align-items:center;padding:14px;width:100%;box-sizing:border-box;background:#0b0f14">'+
+      '<button type="button" id="kamTutup" class="sec" style="min-width:90px">✕ Tutup</button>'+
+      '<button type="button" id="kamJepret" style="min-width:120px;font-size:18px">📸 Jepret</button>'+
+      '<button type="button" id="kamBalik" class="sec" style="min-width:90px">🔄 Balik</button></div>';
+    document.body.appendChild(ov);
+    const v=ov.querySelector('#kamVid');
+    ov.querySelector('#kamTutup').onclick=tutup;
+    ov.querySelector('#kamBalik').onclick=async()=>{ hadap=hadap==='environment'?'user':'environment'; try{await nyalakan(v);}catch(e){} };
+    ov.querySelector('#kamJepret').onclick=()=>{
+      if(!v.videoWidth){return;}
+      const c=document.createElement('canvas'); c.width=v.videoWidth; c.height=v.videoHeight; c.getContext('2d').drawImage(v,0,0);
+      c.toBlob(async bl=>{ tutup(); if(!bl){setStatus('⚠️ Foto kamera gagal dibuat.');return;}
+        await masukkan(new File([bl],'kamera-'+Date.now()+'.jpg',{type:'image/jpeg',lastModified:Date.now()})); },'image/jpeg',0.92);
+    };
+    try{ await nyalakan(v); }
+    catch(e){ tutup(); setStatus('ℹ️ Kamera aplikasi tidak bisa dibuka ('+(e&&e.name==='NotAllowedError'?'izin kamera ditolak':'tidak tersedia')+') — memakai kamera bawaan HP.'); k.click(); }
+  });
 })();
 try{const al=document.getElementById('autoLok');if(al){const v=localStorage.getItem('sg_autolok');if(v==='0')al.checked=false;al.addEventListener('change',()=>{try{localStorage.setItem('sg_autolok',al.checked?'1':'0');}catch(e){}});}}catch(e){}
 </script>
